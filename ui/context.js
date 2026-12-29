@@ -59,10 +59,25 @@ function gwaExtractRecentContext(maxTurns = 8, maxChars = 4200) {
     if (!container) continue;
 
     const clone = container.cloneNode(true);
-    clone.querySelectorAll("h5, h6, button, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, #gwa-thread, svg").forEach((el) => el.remove());
+    // Preserve inline file-link button text (e.g. "ui/boot.js") before stripping UI action buttons
+    clone.querySelectorAll("button").forEach((btn) => {
+      const isInlineLink = Boolean(btn.closest("p, li, td, th, h1, h2, h3, h4")) && !btn.closest("[data-testid='worked-for-collapsible'], [data-testid='step-plan']");
+      if (isInlineLink) {
+        const txt = (btn.textContent || "").trim();
+        btn.replaceWith(txt ? `\`${txt}\`` : "");
+      } else {
+        btn.remove();
+      }
+    });
+    clone.querySelectorAll("h5, h6, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, #gwa-thread, svg").forEach((el) => el.remove());
+    clone.querySelectorAll("span, time").forEach((el) => {
+      if (el.children.length === 0 && /^(\d+[smhd]\s+ago|just now)$/i.test((el.textContent || "").trim())) {
+        el.remove();
+      }
+    });
     let text = (clone.innerText || clone.textContent || "")
-      .replace(/\s+\d+[smhd]\s+ago\s*$/i, "")
-      .replace(/\bjust now\s*$/i, "")
+      .replace(/\s*\d+[smhd]\s+ago\s*$/i, "")
+      .replace(/\s*just now\s*$/i, "")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
     if (!text) continue;

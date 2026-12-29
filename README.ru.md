@@ -43,7 +43,7 @@
 
 ### 1. Скачать архив или клонировать репозиторий
 
-Возьми zip из [Releases](https://github.com/antajl/antigravity-gemini-web/releases/latest) и распакуй в удобную папку, либо клонируй:
+Возьми zip из [Releases](https://github.com/antajl/antigravity-gemini-web/releases/latest) и распакуй в любую удобную папку (например, `C:\Tools\antigravity-gemini-web`), либо клонируй. После запуска `install.ps1` не переноси папку (иначе нужно будет запустить `install.ps1` заново).
 
 ```powershell
 git clone https://github.com/antajl/antigravity-gemini-web.git
@@ -103,6 +103,21 @@ ui/* (собранный IIFE)        bridge/server.mjs
 ```
 
 Все порты слушают только `127.0.0.1`. Загрузки и сохранённые картинки отдаются только из `data/uploads/` и `data/media/` со строгой проверкой имени файла.
+
+## Структура проекта
+
+```text
+bridge/           Локальный HTTP API, CDP-транспорт, DOM-селекторы, управление окном Chrome
+ui/               Модульный интерфейс (state, markdown, context, attachments, menu, thread, toolbar, boot)
+ui/icons/         Локальные SVG-иконки (без внешних запросов при работе)
+scripts/          Проверка качества (check.mjs) и офлайн юнит-тесты (test.mjs)
+docs/             Зафиксированные DOM-инварианты и контракты работы
+.agents/          Локальные навыки для агента (cdp-ui-verify, secret-leak-scanner, gemini-dom-maintenance)
+inject.mjs        Сборка ui/* и инъекция в окно Antigravity по CDP
+context-hook.mjs  Хук PreInvocation для обратной синхронизации ответов Gemini Web в Antigravity
+install.ps1       Установщик для Windows
+uninstall.ps1     Удаление (сохраняет data/, если не указан -PurgeData)
+```
 
 ## Настройки
 

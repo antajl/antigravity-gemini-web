@@ -43,7 +43,7 @@ A standalone, zero-dependency addon that adds a native-styled **Gemini web** mod
 
 ### 1. Download or clone
 
-Download the zip from [Releases](https://github.com/antajl/antigravity-gemini-web/releases/latest) and extract it, or clone with Git:
+Download the zip from [Releases](https://github.com/antajl/antigravity-gemini-web/releases/latest) and extract it to any folder you like (for example, `C:\Tools\antigravity-gemini-web`), or clone with Git. Do not move the folder after running `install.ps1` (otherwise re-run it).
 
 ```powershell
 git clone https://github.com/antajl/antigravity-gemini-web.git
@@ -68,7 +68,7 @@ Optional flags:
 
 1. Close Antigravity if it was started without CDP, then launch **`Antigravity (Gemini Web)`** from the Desktop.
 2. Click **`Gemini web`** in the composer toolbar.
-3. Click **`Открыть в браузере`** (or press **`Alt+G`**), sign in to Google on `https://gemini.google.com` once in the dedicated Chrome profile (`data/chrome-profile/`), and press **`Alt+G`** again to hide Chrome.
+3. Click **`Open in browser`** (or press **`Alt+G`**), sign in to Google on `https://gemini.google.com` once in the dedicated Chrome profile (`data/chrome-profile/`), and press **`Alt+G`** again to hide Chrome.
 
 ## Features
 
@@ -80,8 +80,8 @@ Optional flags:
 | **NDJSON streaming** | Stable | Live status (`preparing`, `uploading`, `thinking`, `streaming`, `renaming`), elapsed-second timer, and incremental Markdown rendering |
 | **Files & screenshots** | Stable | Attach via `+`, `Ctrl+V` clipboard paste, or drag-and-drop (`POST /upload` + `DOM.setFileInputFiles`) |
 | **Generated images** | Stable | Extracts images via offscreen `<canvas>` (bypasses `blob:` CSP), saves to `data/media/`, and displays inline with lightbox zoom |
-| **Bidirectional context** | Stable | Sends recent Antigravity turns to Gemini Web (`Контекст` toggle) and syncs Gemini Web turns back via `context-hook.mjs` |
-| **Turn actions** | Stable | `Стоп` while generating, plus `Копировать`, `Повторить` (in-place retry), and `Удалить` |
+| **Bidirectional context** | Stable | Sends recent Antigravity turns to Gemini Web (`Context` toggle) and syncs Gemini Web turns back via `context-hook.mjs` |
+| **Turn actions** | Stable | `Stop` while generating, plus `Copy`, `Retry` (in-place retry), and `Delete` |
 | **Composer mode guard** | Stable | Hides native model selector and `+` button, highlights the composer border, and swaps the placeholder when Gemini Web mode is on |
 | **Adaptive theme** | Stable | Automatically follows Antigravity dark/light theme using Gemini Web palette tokens (`#a8c7fa` dark / `#0b57d0` light) and host CSS variables |
 | **Auto language (EN/RU)** | Stable | Detects system locale via `navigator.languages` and switches every label, tooltip, and status message |

@@ -59,7 +59,7 @@ function gwaOpenEffortSubmenu(rowEl, modelObj, menuRect) {
 
   const hdr = document.createElement("div");
   hdr.className = "gwa-menu-header";
-  hdr.textContent = "Уровень рассуждений";
+  hdr.textContent = gwaT("reasoningHeader");
   sub.appendChild(hdr);
 
   const isActiveModel = gwaState.selectedModel
@@ -110,7 +110,7 @@ async function gwaOpenModelMenu(anchor) {
   if (!gwaState.models.length || !gwaState.reasoningOptions.length) await gwaRefreshModels();
   const list = gwaState.models.length
     ? gwaState.models
-    : [{ id: "auto", name: gwaState.selectedModel || "Авто", desc: "Нажмите Открыть в браузере (Alt+G)", checked: true }];
+    : [{ id: "auto", name: gwaState.selectedModel || gwaT("autoLabel"), desc: gwaT("fallbackHint"), checked: true }];
 
   const menu = document.createElement("div");
   menu.id = MENU_ID;
@@ -118,11 +118,11 @@ async function gwaOpenModelMenu(anchor) {
 
   const hdr = document.createElement("div");
   hdr.className = "gwa-menu-header";
-  hdr.innerHTML = `<span>Модель</span>`;
+  hdr.innerHTML = `<span>${gwaEsc(gwaT("modelHeader"))}</span>`;
   const refBtn = document.createElement("button");
   refBtn.type = "button";
   refBtn.className = "gwa-menu-refresh";
-  refBtn.title = "Обновить список моделей";
+  refBtn.title = gwaT("refreshModels");
   refBtn.innerHTML = REFRESH_SVG;
   refBtn.addEventListener("click", async (e) => {
     e.stopPropagation();

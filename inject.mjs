@@ -15,6 +15,7 @@ const PORT_FILE = path.join(
 const PID_FILE = path.join(__dirname, "data", "inject.pid");
 
 const UI_ORDER = [
+  "i18n.js",
   "state.js",
   "markdown.js",
   "context.js",

@@ -10,7 +10,7 @@ const MODE_KEY = "gwa_mode_on_v1";
 const CTX_KEY = "gwa_ctx_on_v1";
 const MODEL_KEY = "gwa_model_v1";
 const REASON_KEY = "gwa_reason_v1";
-const PLACEHOLDER_TEXT = "Сообщение в Gemini Web (файлы и скриншоты через + или Ctrl+V)";
+const PLACEHOLDER_TEXT = gwaT("placeholder");
 
 const GEMINI_SVG = `<img class="gwa-gemini-icon" src="${__GWA_GEMINI_ICON__}" alt="" draggable="false" />`;
 const AGY_SVG = `<img class="gwa-agy-icon" src="${__GWA_AGY_ICON__}" alt="" draggable="false" />`;
@@ -81,12 +81,12 @@ const gwaStreamChat = async (payload, onEvent) => {
       if (!line) continue;
       let ev;
       try { ev = JSON.parse(line); } catch { continue; }
-      if (ev.type === "error") throw new Error(ev.error || "Ошибка Gemini Web");
+      if (ev.type === "error") throw new Error(ev.error || gwaT("streamError"));
       if (ev.type === "done") doneTurn = ev.turn;
       onEvent(ev);
     }
   }
-  if (!doneTurn) throw new Error("Соединение прервалось до завершения ответа.");
+  if (!doneTurn) throw new Error(gwaT("streamAborted"));
   return doneTurn;
 };
 

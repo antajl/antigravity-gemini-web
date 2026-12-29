@@ -1,20 +1,21 @@
-const STAGE_LABELS = {
-  preparing: "подготовка…",
-  uploading: "загружает файлы…",
-  waiting: "ждёт ответа…",
-  thinking: "думает…",
-  streaming: "печатает…",
-  renaming: "переименовывает чат…",
+const STAGE_KEYS = {
+  preparing: "stagePreparing",
+  uploading: "stageUploading",
+  waiting: "stageWaiting",
+  thinking: "stageThinking",
+  streaming: "stageStreaming",
+  renaming: "stageRenaming",
 };
 
 function gwaFormatMetaLabel(t) {
   const sec = t.pending ? (t.liveElapsedSec || Math.max(0, Math.round((Date.now() - (t.startedAt || t.id)) / 1000))) : t.elapsedSec;
-  const stageText = t.pending ? `${STAGE_LABELS[t.stage] || "думает…"} ${sec}с` : (sec ? `${sec}с` : "");
+  const sfx = gwaT("secSuffix");
+  const stageText = t.pending ? `${gwaT(STAGE_KEYS[t.stage] || "stageThinking")} ${sec}${sfx}` : (sec ? `${sec}${sfx}` : "");
   return [
     t.model || "Gemini",
     t.reasoning || "",
     stageText,
-    t.usedContext ? "контекст" : "",
+    t.usedContext ? gwaT("contextTag") : "",
   ].filter(Boolean).join(" · ");
 }
 
@@ -23,8 +24,8 @@ function gwaWireCopyButtons(root) {
     b.addEventListener("click", () => {
       const code = b.parentElement?.querySelector("code")?.innerText || "";
       navigator.clipboard?.writeText(code).catch(() => {});
-      b.textContent = "Скопировано";
-      setTimeout(() => { b.textContent = "Копировать"; }, 1200);
+      b.textContent = gwaT("copied");
+      setTimeout(() => { b.textContent = gwaT("copy"); }, 1200);
     });
   });
 }
@@ -77,7 +78,7 @@ function gwaBuildTurnNode(t, convId) {
     const stopBtn = document.createElement("button");
     stopBtn.type = "button";
     stopBtn.className = "gwa-mini-btn";
-    stopBtn.textContent = "Стоп";
+    stopBtn.textContent = gwaT("stop");
     stopBtn.addEventListener("click", () => gwaApi("POST", "/stop").catch(() => {}));
     actions.appendChild(stopBtn);
   } else {
@@ -85,14 +86,14 @@ function gwaBuildTurnNode(t, convId) {
       const copyBtn = document.createElement("button");
       copyBtn.type = "button";
       copyBtn.className = "gwa-mini-btn";
-      copyBtn.innerHTML = `${COPY_SVG}<span>Копировать</span>`;
+      copyBtn.innerHTML = `${COPY_SVG}<span>${gwaEsc(gwaT("copy"))}</span>`;
       copyBtn.addEventListener("click", () => navigator.clipboard?.writeText(t.reply).catch(() => {}));
       actions.appendChild(copyBtn);
     }
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
     retryBtn.className = "gwa-mini-btn";
-    retryBtn.innerHTML = `${RETRY_SVG}<span>Повторить</span>`;
+    retryBtn.innerHTML = `${RETRY_SVG}<span>${gwaEsc(gwaT("retry"))}</span>`;
     retryBtn.addEventListener("click", () => gwaSendTurn({
       text: t.user || "",
       attachments: Array.isArray(t.attachments) ? t.attachments : [],
@@ -104,7 +105,7 @@ function gwaBuildTurnNode(t, convId) {
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "gwa-mini-btn gwa-danger";
-    delBtn.innerHTML = `${TRASH_SVG}<span>Удалить</span>`;
+    delBtn.innerHTML = `${TRASH_SVG}<span>${gwaEsc(gwaT("delete"))}</span>`;
     delBtn.addEventListener("click", () => gwaDeleteTurn(convId, t.id));
     actions.appendChild(delBtn);
   }
@@ -121,7 +122,7 @@ function gwaBuildTurnNode(t, convId) {
   } else if (t.pending && !t.reply) {
     const wait = document.createElement("div");
     wait.className = "gwa-waiting";
-    wait.textContent = "Ожидание ответа Gemini Web…";
+    wait.textContent = gwaT("waiting");
     body.appendChild(wait);
   } else if (t.reply) {
     const md = document.createElement("div");

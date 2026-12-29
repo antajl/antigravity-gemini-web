@@ -1,3 +1,24 @@
+function gwaSyncTheme() {
+  const b = document.body;
+  const root = document.documentElement;
+  if (!b || !root) return;
+  const cls = `${b.className || ""} ${root.className || ""}`.toLowerCase();
+  let mode = "";
+  if (/\b(theme-light|light-theme|light)\b/.test(cls)) mode = "light";
+  else if (/\b(theme-dark|dark-theme|dark)\b/.test(cls)) mode = "dark";
+  else {
+    const bg = getComputedStyle(b).backgroundColor || "";
+    const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m) {
+      const lum = (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255;
+      mode = lum > 0.55 ? "light" : "dark";
+    } else {
+      mode = window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+  }
+  if (root.dataset.gwaTheme !== mode) root.dataset.gwaTheme = mode;
+}
+
 function gwaFindComposer() {
   return document.querySelector(".surface-composer");
 }
@@ -162,7 +183,7 @@ function gwaMountControls() {
     const attachBtn = document.createElement("button");
     attachBtn.type = "button";
     attachBtn.className = "gwa-attach-btn";
-    attachBtn.title = "Прикрепить файл или изображение в Gemini Web";
+    attachBtn.title = gwaT("attachTitle");
     attachBtn.innerHTML = PLUS_SVG;
     attachBtn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -185,7 +206,7 @@ function gwaMountControls() {
   const modelBtn = document.createElement("button");
   modelBtn.type = "button";
   modelBtn.className = "gwa-model-btn";
-  modelBtn.title = "Модель Gemini Web";
+  modelBtn.title = gwaT("modelTitle");
   gwaMirrorTypography(nativeModel, modelBtn);
   modelBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); gwaOpenModelMenu(modelBtn); });
   if (nativeModel && nativeModel.parentElement === modelRow) modelRow.insertBefore(modelBtn, nativeModel);
@@ -197,8 +218,8 @@ function gwaMountControls() {
   const ctxBtn = document.createElement("button");
   ctxBtn.type = "button";
   ctxBtn.className = "gwa-btn gwa-btn-ctx";
-  ctxBtn.title = "Передавать недавний контекст этого чата в Gemini Web";
-  ctxBtn.textContent = "Контекст";
+  ctxBtn.title = gwaT("contextTitle");
+  ctxBtn.textContent = gwaT("contextBtn");
   ctxBtn.addEventListener("click", (e) => {
     e.preventDefault(); e.stopPropagation();
     gwaState.includeCtx = !gwaState.includeCtx;
@@ -210,8 +231,8 @@ function gwaMountControls() {
   const chromeBtn = document.createElement("button");
   chromeBtn.type = "button";
   chromeBtn.className = "gwa-btn gwa-btn-chrome";
-  chromeBtn.title = "Показать / скрыть окно Chrome (Alt+G)";
-  chromeBtn.textContent = "Открыть в браузере";
+  chromeBtn.title = gwaT("browserTitle");
+  chromeBtn.textContent = gwaT("browserBtn");
   chromeBtn.addEventListener("click", async (e) => {
     e.preventDefault(); e.stopPropagation();
     gwaState.chromeVisible = !gwaState.chromeVisible;
@@ -221,7 +242,7 @@ function gwaMountControls() {
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "gwa-btn gwa-toggle-btn";
-  toggle.title = "Переключить режим Gemini Web";
+  toggle.title = gwaT("toggleTitle");
   toggle.innerHTML = `${GEMINI_SVG}<span>Gemini web</span>`;
   toggle.addEventListener("click", (e) => {
     e.preventDefault(); e.stopPropagation();

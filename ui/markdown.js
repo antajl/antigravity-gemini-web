@@ -16,7 +16,7 @@ function gwaInline(line) {
   const links = [];
   s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, href) => {
     const i = links.length;
-    links.push(`<a href="${gwaEsc(href)}" target="_blank" rel="noopener noreferrer" style="color:#8ab4f8;text-decoration:underline">${gwaEsc(label)}</a>`);
+    links.push(`<a href="${gwaEsc(href)}" target="_blank" rel="noopener noreferrer">${gwaEsc(label)}</a>`);
     return `\u0001L${i}\u0001`;
   });
   s = gwaEsc(s)
@@ -34,7 +34,7 @@ function gwaRenderMarkdown(md) {
     const i = blocks.length;
     const clean = code.replace(/\n$/, "");
     blocks.push(
-      `<div class="gwa-code-wrap"><button type="button" class="gwa-copy-code">Копировать</button><pre><code>${gwaEsc(clean)}</code></pre></div>`
+      `<div class="gwa-code-wrap"><button type="button" class="gwa-copy-code">${gwaEsc(gwaT("copy"))}</button><pre><code>${gwaEsc(clean)}</code></pre></div>`
     );
     return `\u0000B${i}\u0000`;
   });

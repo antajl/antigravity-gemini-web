@@ -21,7 +21,7 @@ test.after(() => {
 
 test("markdown renders headings, code, tables, and escapes XSS", () => {
   const mdCode = fs.readFileSync(path.join(ROOT, "ui", "markdown.js"), "utf8");
-  const ctx = vm.createContext({ LIGHTBOX_ID: "gwa-lightbox" });
+  const ctx = vm.createContext({ LIGHTBOX_ID: "gwa-lightbox", gwaT: (k) => k });
   vm.runInContext(mdCode, ctx);
 
   const html = ctx.gwaRenderMarkdown(
@@ -74,6 +74,19 @@ test("store project chat registry binds projectId, name, and fallback convId", (
   assert.equal(store.getProjectChat(key).geminiUrl, "https://gemini.google.com/app/xyz123");
   store.clearProjectChat(key);
   assert.equal(store.getProjectChat(key), null);
+});
+
+test("i18n selects Russian or English from navigator.languages", () => {
+  const i18nCode = fs.readFileSync(path.join(ROOT, "ui", "i18n.js"), "utf8");
+  const ruCtx = vm.createContext({ navigator: { languages: ["ru-RU", "en-US"], language: "ru-RU" }, document: { documentElement: { lang: "en" } } });
+  vm.runInContext(i18nCode, ruCtx);
+  assert.equal(ruCtx.gwaT("contextBtn"), "Контекст");
+  assert.equal(ruCtx.gwaT("browserBtn"), "Открыть в браузере");
+
+  const enCtx = vm.createContext({ navigator: { languages: ["en-US"], language: "en-US" }, document: { documentElement: { lang: "en" } } });
+  vm.runInContext(i18nCode, enCtx);
+  assert.equal(enCtx.gwaT("contextBtn"), "Context");
+  assert.equal(enCtx.gwaT("browserBtn"), "Open in browser");
 });
 
 test("UI bundle compiles cleanly without syntax errors", () => {

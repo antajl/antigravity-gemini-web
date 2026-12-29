@@ -26,7 +26,7 @@ function gwaReadFileBase64(file) {
       const comma = s.indexOf(",");
       resolve(comma >= 0 ? s.slice(comma + 1) : s);
     };
-    r.onerror = () => reject(new Error(`Не удалось прочитать файл ${file.name}`));
+    r.onerror = () => reject(new Error(`${gwaT("fileReadError")}: ${file.name}`));
     r.readAsDataURL(file);
   });
 }
@@ -101,7 +101,7 @@ function gwaRenderAttachmentStrip() {
     const rm = document.createElement("button");
     rm.type = "button";
     rm.className = "gwa-chip-rm";
-    rm.title = "Убрать вложение";
+    rm.title = gwaT("removeAttachTitle");
     rm.innerHTML = CLOSE_SVG;
     rm.addEventListener("click", (e) => {
       e.preventDefault();

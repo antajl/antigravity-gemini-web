@@ -51,6 +51,7 @@ window.addEventListener("dragleave", gwaOnDragLeave, true);
 window.addEventListener("drop", gwaOnDrop, true);
 
 const gwaObserver = new MutationObserver(() => {
+  gwaSyncTheme();
   gwaMountControls();
   const cid = gwaGetConvId();
   if (cid !== gwaState.currentConvId) {
@@ -60,8 +61,9 @@ const gwaObserver = new MutationObserver(() => {
     gwaRenderThread(false);
   }
 });
-gwaObserver.observe(document.body, { childList: true, subtree: true });
+gwaObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
 
+gwaSyncTheme();
 gwaMountControls();
 gwaLoadHistory();
 if (gwaState.active) gwaRefreshModels();
@@ -85,5 +87,6 @@ window.__GWA_REMOVE__ = () => {
   const fi = document.getElementById(FILE_INPUT_ID);
   if (fi) fi.remove();
   gwaStyleEl.remove();
+  delete document.documentElement.dataset.gwaTheme;
   delete window.__GWA_REMOVE__;
 };

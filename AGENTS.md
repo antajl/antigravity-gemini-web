@@ -32,6 +32,7 @@
 | **UI** | `ui/thread.js` | Interleaved `.gwa-turn` cards, live timer, streaming updates, retry/delete |
 | **UI** | `ui/enhancer.js` | Enhancer button action, 15s Undo restore, Lexical `PASTE_COMMAND` replacement, toast feedback |
 | **UI** | `ui/usage.js`, `ui/usage-popover.js` | Native right-side 5h/7d quota rings, detail popover with runway/pace, corner low-quota alerts |
+| **UI** | `ui/second-opinion.js` | Quiet `Check in Gemini` button on native Antigravity replies for independent review |
 | **UI** | `ui/toolbar.js` | Toolbar mounting, native control swap, placeholder guard, clean teardown |
 | **UI** | `ui/boot.js` | Key/click/observer wiring and startup sequence |
 | **Scripts** | `scripts/check.mjs`, `scripts/test.mjs` | Syntax, `< 300` lines, zero-emoji, zero-legacy-ref gate and unit tests |

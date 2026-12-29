@@ -81,7 +81,9 @@ Optional flags:
 | **Files & screenshots** | Stable | Attach via `+`, `Ctrl+V` clipboard paste, or drag-and-drop (`POST /upload` + `DOM.setFileInputFiles`) |
 | **Generated images** | Stable | Extracts images via offscreen `<canvas>` (bypasses `blob:` CSP), saves to `data/media/`, and displays inline with lightbox zoom |
 | **Prompt Enhancer** | Stable | One-click `Enhancer` button rewrites your draft prompt using recent context and project name in a dedicated `special:enhancer` Gemini Web thread (`POST /enhance`), replacing Lexical input natively via `PASTE_COMMAND` |
-| **5h / 7d Quota Rings** | Stable | Native borderless circular SVG quota rings (`5h` / `7d`) on the right side of the composer footer powered by `agy.exe usage` (`GET /usage`, 30s cache) with a detailed popover showing both pools, reset timers, and pace ticks |
+| **5h / 7d Quota Rings** | Stable | Native borderless circular SVG quota rings (`5h` / `7d`) on the right side of the composer footer powered by `agy.exe usage` (`GET /usage`, 30s cache) with a detailed popover showing weekly-first bars, burn-rate slots with empty future squares, runway, pace ticks, and full-border corner alerts (`<=25%` warn / `<=10%` crit) |
+| **Check in Gemini** | Stable | Quiet `Check in Gemini` button under each native Antigravity reply sends it to Gemini Web for an independent bug/risk review anchored right below that reply (`ui/second-opinion.js`) |
+| **To Antigravity** | Stable | One-click button on Gemini Web replies inserts the text into the Antigravity composer and switches back from Gemini Web mode |
 | **Bidirectional context** | Stable | Sends recent Antigravity turns to Gemini Web (`Context` toggle) and syncs Gemini Web turns back via `context-hook.mjs` |
 | **Turn actions** | Stable | `Stop` while generating, plus `Copy`, `Retry` (in-place retry), and `Delete` |
 | **Composer mode guard** | Stable | Hides native model selector and `+` button, highlights the composer border, and swaps the placeholder when Gemini Web mode is on |

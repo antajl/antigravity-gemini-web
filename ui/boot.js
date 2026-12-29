@@ -50,18 +50,49 @@ window.addEventListener("dragover", gwaOnDragOver, true);
 window.addEventListener("dragleave", gwaOnDragLeave, true);
 window.addEventListener("drop", gwaOnDrop, true);
 
-const gwaObserver = new MutationObserver(() => {
-  gwaSyncTheme();
-  gwaMountControls();
-  const cid = gwaGetConvId();
-  if (cid !== gwaState.currentConvId) {
-    gwaState.lastRenderSig = "";
-    gwaRenderThread(false);
-  } else if (Array.isArray(gwaState.turnsByConv[cid]) && gwaState.turnsByConv[cid].length) {
-    gwaRenderThread(false);
-  }
+let gwaRafId = 0;
+let gwaIsMutating = false;
+
+const gwaIsOwnNode = (node) => {
+  if (!node || node.nodeType !== 1) return false;
+  if (typeof node.id === "string" && node.id.startsWith("gwa-")) return true;
+  if (node.className && typeof node.className === "string" && /\bgwa-/.test(node.className)) return true;
+  return Boolean(node.closest?.(".gwa-turn, .gwa-right-group, .gwa-attach-strip, .gwa-menu, .gwa-submenu, #gwa-file-input"));
+};
+
+const gwaScheduleSync = () => {
+  if (gwaRafId || gwaIsMutating) return;
+  gwaRafId = requestAnimationFrame(() => {
+    gwaRafId = 0;
+    if (gwaIsMutating) return;
+    gwaIsMutating = true;
+    try {
+      gwaMountControls();
+      const cid = gwaGetConvId();
+      if (cid !== gwaState.currentConvId) {
+        gwaState.lastRenderSig = "";
+        gwaRenderThread(false);
+      } else if (Array.isArray(gwaState.turnsByConv[cid]) && gwaState.turnsByConv[cid].length) {
+        gwaRenderThread(false);
+      }
+    } finally {
+      gwaIsMutating = false;
+    }
+  });
+};
+
+const gwaThemeObserver = new MutationObserver(() => {
+  if (!gwaIsMutating) gwaSyncTheme();
 });
-gwaObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+gwaThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+gwaThemeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+const gwaObserver = new MutationObserver((records) => {
+  if (gwaIsMutating) return;
+  const hasExternal = records.some((r) => !gwaIsOwnNode(r.target));
+  if (hasExternal) gwaScheduleSync();
+});
+gwaObserver.observe(document.body, { childList: true, subtree: true });
 
 gwaSyncTheme();
 gwaMountControls();
@@ -69,6 +100,8 @@ gwaLoadHistory();
 if (gwaState.active) gwaRefreshModels();
 
 window.__GWA_REMOVE__ = () => {
+  if (gwaRafId) { cancelAnimationFrame(gwaRafId); gwaRafId = 0; }
+  gwaThemeObserver.disconnect();
   gwaObserver.disconnect();
   window.removeEventListener("keydown", gwaOnKeyDown, true);
   window.removeEventListener("click", gwaOnClick, true);

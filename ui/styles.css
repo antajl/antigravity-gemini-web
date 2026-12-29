@@ -52,6 +52,13 @@
 }
 .gwa-dim-native { opacity: 0.35 !important; pointer-events: none !important; }
 .gwa-trim-minh { min-height: 0 !important; }
+.gwa-ph-swap { color: transparent !important; font-size: 0 !important; }
+.gwa-ph-swap::before {
+  content: attr(data-gwa-ph);
+  color: var(--gwa-muted);
+  font-size: 13px;
+  line-height: 24px;
+}
 
 .surface-composer.gwa-composer-active {
   box-shadow: 0 0 0 1px var(--gwa-accent-ring) !important;

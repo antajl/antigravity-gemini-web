@@ -48,23 +48,17 @@ function gwaClearInput(inp) {
 function gwaRestoreNativeControls() {
   document.querySelectorAll(".gwa-hide-native").forEach((el) => {
     el.classList.remove("gwa-hide-native");
-    const prev = el.dataset.gwaPrevDisplay || "";
-    if (prev) el.style.display = prev;
-    else el.style.removeProperty("display");
-    delete el.dataset.gwaPrevDisplay;
   });
   document.querySelectorAll(".gwa-dim-native").forEach((el) => {
     el.classList.remove("gwa-dim-native");
-    el.style.removeProperty("opacity");
-    el.style.removeProperty("pointer-events");
     el.removeAttribute("aria-disabled");
   });
   document.querySelectorAll(".gwa-composer-active, .gwa-drag-over").forEach((el) => {
     el.classList.remove("gwa-composer-active", "gwa-drag-over");
   });
-  document.querySelectorAll("[data-gwa-orig-ph]").forEach((el) => {
-    el.textContent = el.dataset.gwaOrigPh;
-    delete el.dataset.gwaOrigPh;
+  document.querySelectorAll(".gwa-ph-swap").forEach((el) => {
+    el.classList.remove("gwa-ph-swap");
+    el.removeAttribute("data-gwa-ph");
   });
 }
 
@@ -72,16 +66,15 @@ function gwaSyncPlaceholder(comp) {
   if (!comp) return;
   const p = Array.from(comp.querySelectorAll("p, span, div")).find((e) => {
     if (e.children.length > 0) return false;
-    const t = (e.textContent || "").trim();
-    return Boolean(e.dataset.gwaOrigPh) || /^Ask anything/i.test(t);
+    return e.classList.contains("gwa-ph-swap") || /^Ask anything/i.test((e.textContent || "").trim());
   });
   if (!p) return;
   if (gwaState.active) {
-    if (!p.dataset.gwaOrigPh) p.dataset.gwaOrigPh = p.textContent;
-    if (p.textContent !== PLACEHOLDER_TEXT) p.textContent = PLACEHOLDER_TEXT;
-  } else if (p.dataset.gwaOrigPh) {
-    p.textContent = p.dataset.gwaOrigPh;
-    delete p.dataset.gwaOrigPh;
+    if (!p.classList.contains("gwa-ph-swap")) p.classList.add("gwa-ph-swap");
+    if (p.getAttribute("data-gwa-ph") !== PLACEHOLDER_TEXT) p.setAttribute("data-gwa-ph", PLACEHOLDER_TEXT);
+  } else if (p.classList.contains("gwa-ph-swap")) {
+    p.classList.remove("gwa-ph-swap");
+    p.removeAttribute("data-gwa-ph");
   }
 }
 
@@ -91,21 +84,11 @@ function gwaSyncNativeControls(comp) {
   const addCtxBtn = comp.querySelector('[data-testid="add-context-button"]');
   const permBtn = comp.querySelector('[data-testid="permissions-selector-trigger"]');
   if (gwaState.active) {
-    comp.classList.add("gwa-composer-active");
-    if (modelBtn && !modelBtn.classList.contains("gwa-hide-native")) {
-      modelBtn.dataset.gwaPrevDisplay = modelBtn.style.display || "";
-      modelBtn.classList.add("gwa-hide-native");
-      modelBtn.style.setProperty("display", "none", "important");
-    }
-    if (addCtxBtn && !addCtxBtn.classList.contains("gwa-hide-native")) {
-      addCtxBtn.dataset.gwaPrevDisplay = addCtxBtn.style.display || "";
-      addCtxBtn.classList.add("gwa-hide-native");
-      addCtxBtn.style.setProperty("display", "none", "important");
-    }
+    if (!comp.classList.contains("gwa-composer-active")) comp.classList.add("gwa-composer-active");
+    if (modelBtn && !modelBtn.classList.contains("gwa-hide-native")) modelBtn.classList.add("gwa-hide-native");
+    if (addCtxBtn && !addCtxBtn.classList.contains("gwa-hide-native")) addCtxBtn.classList.add("gwa-hide-native");
     if (permBtn && !permBtn.classList.contains("gwa-dim-native")) {
       permBtn.classList.add("gwa-dim-native");
-      permBtn.style.setProperty("opacity", "0.35", "important");
-      permBtn.style.setProperty("pointer-events", "none", "important");
       permBtn.setAttribute("aria-disabled", "true");
     }
   } else {
@@ -135,12 +118,17 @@ function gwaUpdateToolbarLabels() {
   if (attachBtn) attachBtn.style.display = gwaState.active ? "inline-flex" : "none";
   const modelBtn = document.querySelector(".gwa-model-btn");
   if (modelBtn) {
-    modelBtn.style.display = gwaState.active ? "inline-flex" : "none";
+    const nextDisp = gwaState.active ? "inline-flex" : "none";
+    if (modelBtn.style.display !== nextDisp) modelBtn.style.display = nextDisp;
     const isAuto = /^(авто|auto)$/i.test(gwaState.selectedModel || "");
     const eff = !isAuto && gwaState.selectedReasoning
       ? `<span class="gwa-model-effort">${gwaEsc(gwaState.selectedReasoning)}</span>`
       : "";
-    modelBtn.innerHTML = `${GEMINI_SVG}<span><span>${gwaEsc(gwaState.selectedModel || "Gemini")}</span>${eff}</span>${CHEVRON_SVG}`;
+    const sig = `${gwaState.selectedModel || "Gemini"}|${eff}`;
+    if (modelBtn.dataset.gwaSig !== sig) {
+      modelBtn.dataset.gwaSig = sig;
+      modelBtn.innerHTML = `${GEMINI_SVG}<span><span>${gwaEsc(gwaState.selectedModel || "Gemini")}</span>${eff}</span>${CHEVRON_SVG}`;
+    }
   }
   const ctxBtn = document.querySelector(".gwa-btn-ctx");
   if (ctxBtn) {

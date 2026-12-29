@@ -149,7 +149,7 @@
 .gwa-usage-popover {
   position: fixed;
   z-index: 99999;
-  width: 286px;
+  width: 338px;
   padding: 8px 10px 9px;
   border-radius: 12px;
   border: 1px solid var(--gwa-chip-border);

@@ -13,7 +13,7 @@ const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gwa-test-"));
 process.env.GWA_DATA_DIR = tmpDataDir;
 
 const store = await import("../bridge/store.mjs");
-const { parseAgyUsage, updateUsageHistory, computeRunway } = await import("../bridge/usage.mjs");
+const { parseAgyUsage, updateUsageHistory, computeRunway, computeBurnBuckets } = await import("../bridge/usage.mjs");
 const { pruneDirectories } = await import("../bridge/cleanup.mjs");
 const { buildEnhancerPrompt, cleanEnhancedReply } = await import("../bridge/enhancer.mjs");
 const { buildBundle } = await import("../inject.mjs");
@@ -237,11 +237,37 @@ test("updateUsageHistory and computeRunway track drops and reset on new cycle", 
   assert.equal(rw.hours, 3);
   assert.equal(rw.ratePerHour, 20);
 
-  // New reset cycle clears history
-  st = updateUsageHistory(st.history, [{ name: "Gemini Models", fiveHour: { pct: 100, resetAt: "r2" }, weekly: null }], t0 + 7200000);
+  // New reset cycle clears history even if pct jumps up
+  st = updateUsageHistory(st.history, [{ name: "Gemini Models", fiveHour: { pct: 100, resetAt: "2027-01-01T00:00:00Z" }, weekly: null }], t0 + 7200000);
   assert.equal(st.changed, true);
   assert.equal(st.history["Gemini Models:fiveHour"].length, 1);
   assert.equal(computeRunway(st.history["Gemini Models:fiveHour"], 100), null);
+
+  // Account switch with shifted resetAt clears history even if pct is lower
+  st = updateUsageHistory(st.history, [{ name: "Gemini Models", fiveHour: { pct: 40, resetAt: "2027-01-02T05:00:00Z" }, weekly: null }], t0 + 9000000);
+  assert.equal(st.changed, true);
+  assert.equal(st.history["Gemini Models:fiveHour"].length, 1);
+  assert.equal(st.history["Gemini Models:fiveHour"][0].pct, 40);
+});
+
+test("computeBurnBuckets splits active window into elapsed bars and future empty slots", () => {
+  const dayMs = 86400000;
+  const start = 1_700_000_000_000;
+  const resetIso = new Date(start + 7 * dayMs).toISOString();
+  const now = start + 3.5 * dayMs; // inside day 4 (index 3); days 5..7 (indices 4..6) are future
+  const entries = [
+    { ts: start + 0.2 * dayMs, pct: 100, resetAt: resetIso },
+    { ts: start + 0.8 * dayMs, pct: 88, resetAt: resetIso }, // -12% on day 1 (idx 0)
+    { ts: start + 2.5 * dayMs, pct: 70, resetAt: resetIso }, // -18% on day 3 (idx 2)
+  ];
+  const slots = computeBurnBuckets(entries, resetIso, 7 * dayMs, 7, now);
+  assert.equal(slots.length, 7);
+  assert.equal(slots[0].spent, 12);
+  assert.equal(slots[0].isFuture, false);
+  assert.equal(slots[2].spent, 18);
+  assert.equal(slots[3].isFuture, false);
+  assert.equal(slots[4].isFuture, true);
+  assert.equal(slots[6].isFuture, true);
 });
 
 test("UI bundle compiles cleanly without syntax errors", () => {

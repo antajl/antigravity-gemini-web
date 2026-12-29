@@ -1,5 +1,60 @@
 let gwaAlertTimer = null;
 
+function gwaFmtHm(d) {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function gwaSlotShortLabel(resetAt, spanMs, slotCount, idx, isWeekly) {
+  const endMs = Date.parse(String(resetAt || ""));
+  if (!Number.isFinite(endMs)) return "";
+  const slotMs = spanMs / slotCount;
+  const d = new Date(idx === slotCount - 1 && !isWeekly ? endMs : endMs - spanMs + idx * slotMs);
+  if (isWeekly) {
+    try { return new Intl.DateTimeFormat(gwaLang, { weekday: "short" }).format(d).replace(/\.$/, ""); }
+    catch { return String(d.getDate()); }
+  }
+  return idx === 0 || idx === Math.floor(slotCount / 2) || idx === slotCount - 1 ? gwaFmtHm(d) : "";
+}
+
+function gwaSlotTipLabel(resetAt, spanMs, slotCount, idx, isWeekly, fallback) {
+  const endMs = Date.parse(String(resetAt || ""));
+  if (!Number.isFinite(endMs)) return fallback;
+  const slotMs = spanMs / slotCount;
+  const s = new Date(endMs - spanMs + idx * slotMs);
+  if (isWeekly) {
+    try { return new Intl.DateTimeFormat(gwaLang, { weekday: "short", day: "numeric", month: "short" }).format(s).replace(/\.$/, ""); }
+    catch { return fallback; }
+  }
+  return `${gwaFmtHm(s)}–${gwaFmtHm(new Date(endMs - spanMs + (idx + 1) * slotMs))}`;
+}
+
+function gwaRenderBurnBars(buckets, isWeekly, resetAt, spanMs) {
+  if (!Array.isArray(buckets) || !buckets.length) return "";
+  const maxSpent = Math.max(10, ...buckets.map((b) => Number(b?.spent) || 0));
+  const prefix = isWeekly ? gwaT("usageDaySlot") : gwaT("usageSlotPrefix");
+  const count = buckets.length;
+  const cells = buckets.map((b) => {
+    const idx = b.i || 0;
+    const lbl = gwaSlotShortLabel(resetAt, spanMs, count, idx, isWeekly);
+    const tipLbl = gwaSlotTipLabel(resetAt, spanMs, count, idx, isWeekly, `${prefix} ${idx + 1}`);
+    const lblHtml = `<span class="gwa-burn-lbl">${gwaEsc(lbl || "\u00a0")}</span>`;
+    if (b.isFuture) {
+      return `<div class="gwa-burn-col">` +
+        `<span class="gwa-burn-slot gwa-burn-future" title="${gwaEsc(`${tipLbl}: ${gwaT("usageSlotFuture")}`)}"></span>` +
+        `${lblHtml}</div>`;
+    }
+    const spent = Math.max(0, Number(b.spent) || 0);
+    const spentStr = spent > 0 ? `-${spent < 1 ? spent.toFixed(1) : Math.round(spent)}%` : "0%";
+    const hPct = spent > 0 ? Math.max(20, Math.min(100, Math.round((spent / maxSpent) * 100))) : 0;
+    const tone = spent >= 20 ? "var(--gwa-error)" : spent >= 8 ? "#eab308" : "var(--gwa-accent)";
+    const fill = hPct > 0
+      ? `<i class="gwa-burn-fill" style="height:${hPct}%;background:${tone}"></i>`
+      : `<i class="gwa-burn-idle"></i>`;
+    return `<div class="gwa-burn-col"><span class="gwa-burn-slot" title="${gwaEsc(`${tipLbl}: ${spentStr}`)}">${fill}</span>${lblHtml}</div>`;
+  }).join("");
+  return `<div class="gwa-burn-bars" aria-hidden="true">${cells}</div>`;
+}
+
 function gwaRenderUsageRow(label, bucket, spanMs) {
   if (!bucket) return "";
   const pct = Math.max(0, Math.min(100, Number(bucket.pct) || 0));
@@ -24,11 +79,13 @@ function gwaRenderUsageRow(label, bucket, spanMs) {
   const runwayHtml = runway ? `<span class="gwa-usage-runway">${gwaEsc(runway)}</span>` : "";
   const etaHtml = eta ? `<span class="gwa-usage-eta">${gwaEsc(eta)}</span>` : "";
   const rowCls = "gwa-usage-row" + (isFast ? " gwa-usage-row-fast" : "");
+  const barsHtml = gwaRenderBurnBars(bucket.buckets, spanMs === GWA_WEEK_MS, bucket.resetAt, spanMs);
 
   return `<div class="${rowCls}" title="${gwaEsc(titleParts.join(" · "))}">` +
     `<div class="gwa-usage-row-top"><span class="gwa-usage-label">${gwaEsc(label)}${fastBadge}</span>` +
     `<span class="gwa-usage-meta"><strong>${pctInt}%</strong>${runwayHtml}${etaHtml}</span></div>` +
     `<div class="gwa-usage-track"><div class="gwa-usage-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>${markHtml}</div>` +
+    barsHtml +
     `</div>`;
 }
 
@@ -49,8 +106,8 @@ function gwaRenderUsagePopoverBody(pop) {
     const isActive = g.family === activeFam;
     const badge = isActive ? `<span class="gwa-usage-active-tag">${gwaEsc(gwaT("usageActivePool"))}</span>` : "";
     const rows = [
-      gwaRenderUsageRow(gwaT("usage5hFull"), g.fiveHour, GWA_FIVE_H_MS),
       gwaRenderUsageRow(gwaT("usageWkFull"), g.weekly, GWA_WEEK_MS),
+      gwaRenderUsageRow(gwaT("usage5hFull"), g.fiveHour, GWA_FIVE_H_MS),
     ].join("");
     return `<div class="gwa-usage-pool">` +
       `<div class="gwa-usage-pool-hdr"><span>${gwaEsc(gwaPoolShortName(g))}</span>${badge}</div>` +
@@ -169,30 +226,32 @@ function gwaCheckUsageAlerts(groups) {
   if (!active) return;
   const alerted = gwaReadAlertedMap();
   const candidates = [
-    ["5h", `5${gwaT("hourUnit")}`, active.fiveHour],
     ["wk", `7${gwaT("dayUnit")}`, active.weekly],
+    ["5h", `5${gwaT("hourUnit")}`, active.fiveHour],
   ];
-
+  const pending = [];
   for (const [winKey, winTag, bucket] of candidates) {
     if (!bucket || !Number.isFinite(bucket.pct)) continue;
     const pctInt = Math.round(bucket.pct);
-    const level = pctInt <= 10 ? "crit" : pctInt <= 20 ? "warn" : "";
+    const level = pctInt <= 10 ? "crit" : pctInt <= 25 ? "warn" : "";
     if (!level) continue;
     const key = `${active.name}|${winKey}|${bucket.resetAt || "none"}|${level}`;
     if (alerted[key]) continue;
-
-    gwaMarkAlerted(key);
-    const heading = level === "crit" ? gwaT("usageAlertCrit") : gwaT("usageAlertTitle");
-    const eta = gwaFormatResetEta(bucket.resetAt);
-    const runway = gwaFormatRunway(bucket.runway);
-    const bits = [`${gwaT("usageAlertRem")} ${pctInt}%`];
-    if (runway) bits.push(runway);
-    if (eta) bits.push(`${gwaT("usageResetIn")} ${eta}`);
-    gwaShowUsageAlert({
-      level,
-      title: `${heading} · ${gwaPoolShortName(active)} (${winTag})`,
-      detail: bits.join(" · "),
-    });
-    break;
+    pending.push({ winTag, bucket, pctInt, level, key });
   }
+  if (!pending.length) return;
+  pending.sort((a, b) => (a.level === b.level ? a.pctInt - b.pctInt : a.level === "crit" ? -1 : 1));
+  const pick = pending[0];
+  gwaMarkAlerted(pick.key);
+  const heading = pick.level === "crit" ? gwaT("usageAlertCrit") : gwaT("usageAlertTitle");
+  const eta = gwaFormatResetEta(pick.bucket.resetAt);
+  const runway = gwaFormatRunway(pick.bucket.runway);
+  const bits = [`${gwaT("usageAlertRem")} ${pick.pctInt}%`];
+  if (runway) bits.push(runway);
+  if (eta) bits.push(`${gwaT("usageResetIn")} ${eta}`);
+  gwaShowUsageAlert({
+    level: pick.level,
+    title: `${heading} · ${gwaPoolShortName(active)} (${pick.winTag})`,
+    detail: bits.join(" · "),
+  });
 }

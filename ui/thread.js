@@ -62,6 +62,22 @@ function gwaBuildTurnNode(t, convId) {
     actions.appendChild(mkBtn("gwa-mini-btn", gwaEsc(gwaT("stop")), () => { gwaApi("POST", "/stop").catch(() => {}); try { gwaState.abortCtrl?.abort(); } catch {} }));
   } else {
     if (t.reply) actions.appendChild(mkBtn("gwa-mini-btn", `${COPY_SVG}<span>${gwaEsc(gwaT("copy"))}</span>`, () => navigator.clipboard?.writeText(t.reply).catch(() => {})));
+    if (t.reply) {
+      const fwdBtn = mkBtn("gwa-mini-btn", `${FORWARD_SVG}<span>${gwaEsc(gwaT("sendToAgy"))}</span>`, () => {
+        if (gwaState.active) {
+          gwaState.active = false;
+          try { localStorage.setItem(MODE_KEY, "0"); } catch {}
+          gwaCloseMenu();
+          gwaUpdateToolbarLabels();
+        }
+        const comp = gwaFindComposer();
+        const inp = gwaFindInput(comp);
+        if (inp && typeof gwaSetInputText === "function") gwaSetInputText(inp, t.reply);
+        if (comp) { comp.classList.add("gwa-composer-enhanced"); setTimeout(() => comp.classList.remove("gwa-composer-enhanced"), 700); }
+      });
+      fwdBtn.title = gwaT("sendToAgyTitle");
+      actions.appendChild(fwdBtn);
+    }
     actions.appendChild(mkBtn("gwa-mini-btn", `${RETRY_SVG}<span>${gwaEsc(gwaT("retry"))}</span>`, () => gwaSendTurn({
       text: t.user || "", attachments: Array.isArray(t.attachments) ? t.attachments : [],
       replaceTurnId: t.id, anchor: { afterHostCount: t.afterHostCount, afterHostSnippet: t.afterHostSnippet },

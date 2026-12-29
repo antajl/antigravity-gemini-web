@@ -24,6 +24,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  white-space: nowrap;
 }
 .gwa-usage-fast-tag {
   font-size: 9.5px;
@@ -31,17 +32,77 @@
   line-height: 1;
   padding: 2px 5px;
   border-radius: 9999px;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--gwa-error);
   background: color-mix(in srgb, var(--gwa-error) 14%, transparent);
 }
 .gwa-usage-row-fast .gwa-usage-meta strong {
   color: var(--gwa-error);
 }
+.gwa-usage-meta,
+.gwa-usage-runway,
+.gwa-usage-eta {
+  white-space: nowrap;
+}
 .gwa-usage-runway {
   font-size: 10.5px;
   font-weight: 500;
   color: var(--gwa-fg-sec);
   opacity: 0.9;
+}
+
+.gwa-burn-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin-top: 4px;
+}
+.gwa-burn-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.gwa-burn-slot {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--gwa-fg) 4%, transparent);
+  overflow: hidden;
+}
+.gwa-burn-slot.gwa-burn-future {
+  background: transparent;
+  border: 1px dashed color-mix(in srgb, var(--gwa-fg) 18%, transparent);
+  height: 10px;
+  margin-top: 8px;
+  box-sizing: border-box;
+}
+.gwa-burn-lbl {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--gwa-muted);
+  opacity: 0.72;
+  white-space: nowrap;
+  text-transform: lowercase;
+}
+.gwa-burn-fill {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+.gwa-burn-idle {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--gwa-fg) 18%, transparent);
 }
 
 .gwa-usage-alert {

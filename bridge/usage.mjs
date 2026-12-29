@@ -5,6 +5,8 @@ import { USAGE_HISTORY_FILE, ensureDataDirs, findAgyBinary } from "./config.mjs"
 
 const DEFAULT_CACHE_TTL_MS = 30000;
 const MAX_HISTORY_ENTRIES = 200;
+const FIVE_H_MS = 5 * 60 * 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 let cache = { fetchedAt: 0, groups: [] };
 let inFlight = null;
 
@@ -45,13 +47,20 @@ export function updateUsageHistory(history, groups, now = Date.now()) {
       if (!last) {
         list.push({ ts: now, pct: bucket.pct, resetAt });
         changed = true;
-      } else if (bucket.pct > last.pct + 1.0 && resetAt && resetAt !== last.resetAt) {
-        next[key] = [{ ts: now, pct: bucket.pct, resetAt }];
-        changed = true;
-      } else if (bucket.pct < last.pct - 0.05) {
-        list.push({ ts: now, pct: bucket.pct, resetAt });
-        if (list.length > MAX_HISTORY_ENTRIES) next[key] = list.slice(-MAX_HISTORY_ENTRIES);
-        changed = true;
+      } else {
+        const prevResetMs = Date.parse(String(last.resetAt || ""));
+        const curResetMs = Date.parse(resetAt);
+        const resetShifted = Number.isFinite(prevResetMs) && Number.isFinite(curResetMs)
+          ? Math.abs(curResetMs - prevResetMs) > 120000
+          : Boolean(resetAt && last.resetAt && resetAt !== last.resetAt);
+        if (resetShifted) {
+          next[key] = [{ ts: now, pct: bucket.pct, resetAt }];
+          changed = true;
+        } else if (bucket.pct < last.pct - 0.05) {
+          list.push({ ts: now, pct: bucket.pct, resetAt });
+          if (list.length > MAX_HISTORY_ENTRIES) next[key] = list.slice(-MAX_HISTORY_ENTRIES);
+          changed = true;
+        }
       }
     }
   }
@@ -71,6 +80,34 @@ export function computeRunway(entries, currentPct) {
   const remHours = currentPct / ratePerHour;
   if (!Number.isFinite(remHours) || remHours <= 0) return null;
   return { hours: +remHours.toFixed(2), ratePerHour: +ratePerHour.toFixed(2) };
+}
+
+export function computeBurnBuckets(entries, resetAt, spanMs, slotCount, now = Date.now()) {
+  const endMs = Date.parse(String(resetAt || ""));
+  if (!Number.isFinite(endMs) || endMs <= now || !Number.isFinite(spanMs) || spanMs <= 0 || slotCount <= 0) {
+    return [];
+  }
+  const startMs = endMs - spanMs;
+  const slotMs = spanMs / slotCount;
+  const slots = Array.from({ length: slotCount }, (_, i) => ({
+    i,
+    spent: 0,
+    isFuture: startMs + i * slotMs > now,
+  }));
+
+  if (Array.isArray(entries) && entries.length >= 2) {
+    for (let j = 1; j < entries.length; j += 1) {
+      const prev = entries[j - 1];
+      const cur = entries[j];
+      const drop = Number(prev?.pct) - Number(cur?.pct);
+      const ts = Number(cur?.ts);
+      if (!Number.isFinite(drop) || drop <= 0 || !Number.isFinite(ts)) continue;
+      if (ts < startMs || ts > endMs) continue;
+      const idx = Math.max(0, Math.min(slotCount - 1, Math.floor((ts - startMs) / slotMs)));
+      slots[idx].spent = +(slots[idx].spent + drop).toFixed(1);
+    }
+  }
+  return slots;
 }
 
 function detectFamily(name) {
@@ -193,8 +230,16 @@ export async function fetchAgyUsage({ force = false, cacheTtlMs = DEFAULT_CACHE_
       const { history, changed } = updateUsageHistory(readUsageHistory(), groups, fetchedAt);
       if (changed) writeUsageHistory(history);
       for (const g of groups) {
-        if (g.fiveHour) g.fiveHour.runway = computeRunway(history[`${g.name}:fiveHour`], g.fiveHour.pct);
-        if (g.weekly) g.weekly.runway = computeRunway(history[`${g.name}:weekly`], g.weekly.pct);
+        if (g.fiveHour) {
+          const e5 = history[`${g.name}:fiveHour`];
+          g.fiveHour.runway = computeRunway(e5, g.fiveHour.pct);
+          g.fiveHour.buckets = computeBurnBuckets(e5, g.fiveHour.resetAt, FIVE_H_MS, 10, fetchedAt);
+        }
+        if (g.weekly) {
+          const ew = history[`${g.name}:weekly`];
+          g.weekly.runway = computeRunway(ew, g.weekly.pct);
+          g.weekly.buckets = computeBurnBuckets(ew, g.weekly.resetAt, WEEK_MS, 7, fetchedAt);
+        }
       }
       cache = { fetchedAt, groups };
       return { groups, fetchedAt, cached: false };

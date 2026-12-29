@@ -109,9 +109,11 @@ function gwaBuildPillMarkup() {
       add(t7, gwaT("usageWkFull"), active.weekly);
       const p5 = active.fiveHour ? Math.round(active.fiveHour.pct) : "";
       const pw = active.weekly ? Math.round(active.weekly.pct) : "";
+      const r5 = active.fiveHour?.resetAt || "";
+      const rw = active.weekly?.resetAt || "";
       const title = `${gwaPoolShortName(active)} — ${tips.join(" · ")}`;
       const theme = document.documentElement?.dataset?.gwaTheme || "dark";
-      return { html: rings.join(""), title, sig: `ok|${active.name}|${p5}|${pw}|${gwaLang}|${theme}` };
+      return { html: rings.join(""), title, sig: `ok|${active.name}|${p5}|${pw}|${r5}|${rw}|${gwaLang}|${theme}` };
     }
   }
   if (gwaState.usageError) {

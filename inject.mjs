@@ -25,6 +25,7 @@ const UI_ORDER = [
   "enhancer.js",
   "usage.js",
   "usage-popover.js",
+  "second-opinion.js",
   "toolbar.js",
   "boot.js",
 ];

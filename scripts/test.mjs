@@ -270,6 +270,14 @@ test("computeBurnBuckets splits active window into elapsed bars and future empty
   assert.equal(slots[6].isFuture, true);
 });
 
+test("second-opinion prompt builder wraps reply text cleanly", () => {
+  const code = fs.readFileSync(path.join(ROOT, "ui", "second-opinion.js"), "utf8");
+  const ctx = vm.createContext({ gwaT: (k) => (k === "checkPromptPrefix" ? "Review this:" : k) });
+  vm.runInContext(code, ctx);
+  assert.equal(ctx.gwaBuildSecondOpinionPrompt("   "), "");
+  assert.equal(ctx.gwaBuildSecondOpinionPrompt("Plan step 1"), "Review this:\n\n---\nPlan step 1");
+});
+
 test("UI bundle compiles cleanly without syntax errors", () => {
   const bundle = buildBundle();
   assert.ok(bundle.length > 5000);

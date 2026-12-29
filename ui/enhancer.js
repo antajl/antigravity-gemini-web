@@ -126,6 +126,44 @@ function gwaUpdateEnhancerBtn() {
   if (span && span.textContent !== label) span.textContent = label;
 }
 
+function gwaClearEnhancerUndo() {
+  if (gwaState.enhanceUndo?.timerId) {
+    clearTimeout(gwaState.enhanceUndo.timerId);
+  }
+  gwaState.enhanceUndo = null;
+  const undoBtn = document.querySelector(".gwa-btn-undo");
+  if (undoBtn) undoBtn.style.display = "none";
+}
+
+function gwaArmEnhancerUndo(draft) {
+  gwaClearEnhancerUndo();
+  const undoBtn = document.querySelector(".gwa-btn-undo");
+  const timerId = setTimeout(gwaClearEnhancerUndo, 15000);
+  gwaState.enhanceUndo = { draft, timerId };
+  if (undoBtn) undoBtn.style.display = "inline-flex";
+}
+
+function gwaCreateUndoBtn(nativeModel) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "gwa-btn gwa-btn-undo";
+  btn.title = gwaT("undoTitle");
+  btn.style.display = gwaState.enhanceUndo ? "inline-flex" : "none";
+  btn.innerHTML = `${UNDO_SVG}<span>${gwaEsc(gwaT("undoBtn"))}</span>`;
+  gwaMirrorTypography(nativeModel, btn);
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const draft = gwaState.enhanceUndo?.draft;
+    if (typeof draft === "string") {
+      const inp = gwaFindInput(gwaFindComposer());
+      if (inp) gwaSetInputText(inp, draft);
+    }
+    gwaClearEnhancerUndo();
+  });
+  return btn;
+}
+
 function gwaCreateEnhancerBtn(nativeModel) {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -165,6 +203,7 @@ async function gwaRunEnhancer(btn) {
     return;
   }
 
+  gwaClearEnhancerUndo();
   const context = gwaExtractRecentContext(6, 3600);
   const { projectName } = gwaGetProjectInfo();
   const ctrl = new AbortController();
@@ -194,6 +233,7 @@ async function gwaRunEnhancer(btn) {
       const targetInp = gwaFindInput(targetComp);
       if (targetInp) {
         gwaSetInputText(targetInp, data.enhanced);
+        gwaArmEnhancerUndo(draft);
       }
       if (targetComp) {
         targetComp.classList.add("gwa-composer-enhanced");

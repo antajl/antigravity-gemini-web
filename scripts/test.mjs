@@ -13,7 +13,8 @@ const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gwa-test-"));
 process.env.GWA_DATA_DIR = tmpDataDir;
 
 const store = await import("../bridge/store.mjs");
-const { parseAgyUsage } = await import("../bridge/usage.mjs");
+const { parseAgyUsage, updateUsageHistory, computeRunway } = await import("../bridge/usage.mjs");
+const { pruneDirectories } = await import("../bridge/cleanup.mjs");
 const { buildEnhancerPrompt, cleanEnhancedReply } = await import("../bridge/enhancer.mjs");
 const { buildBundle } = await import("../inject.mjs");
 
@@ -191,6 +192,56 @@ test("i18n includes enhancer and usage keys in RU and EN", () => {
   vm.runInContext(i18nCode, enCtx);
   assert.equal(enCtx.gwaT("usage5h"), "5h");
   assert.equal(enCtx.gwaT("usageWk"), "Wk");
+  assert.equal(enCtx.gwaT("undoBtn"), "Undo");
+  assert.equal(enCtx.gwaT("usageAlertTitle"), "Low quota");
+});
+
+test("pruneDirectories removes expired and over-cap files oldest-first", () => {
+  const dir = fs.mkdtempSync(path.join(tmpDataDir, "clean-"));
+  const now = Date.now();
+  const makeFile = (name, size, ageMs) => {
+    const p = path.join(dir, name);
+    fs.writeFileSync(p, Buffer.alloc(size, 65));
+    const t = new Date(now - ageMs);
+    fs.utimesSync(p, t, t);
+    return p;
+  };
+  const old = makeFile("old.jpg", 100, 20 * 86400000);
+  const older = makeFile("older.jpg", 60, 2 * 86400000);
+  const newer = makeFile("newer.jpg", 60, 1 * 86400000);
+  const dot = makeFile(".keep", 10, 30 * 86400000);
+
+  const res = pruneDirectories([dir], { maxAgeMs: 14 * 86400000, maxBytes: 100, now });
+  assert.equal(fs.existsSync(old), false);
+  assert.equal(fs.existsSync(older), false);
+  assert.equal(fs.existsSync(newer), true);
+  assert.equal(fs.existsSync(dot), true);
+  assert.equal(res.removed, 2);
+  assert.equal(res.freedBytes, 160);
+});
+
+test("updateUsageHistory and computeRunway track drops and reset on new cycle", () => {
+  const t0 = 1_700_000_000_000;
+  const g1 = [{ name: "Gemini Models", fiveHour: { pct: 80, resetAt: "r1" }, weekly: null }];
+  let st = updateUsageHistory({}, g1, t0);
+  assert.equal(st.changed, true);
+
+  // Tiny noise <= 0.05 ignored
+  st = updateUsageHistory(st.history, [{ name: "Gemini Models", fiveHour: { pct: 79.98, resetAt: "r1" }, weekly: null }], t0 + 600000);
+  assert.equal(st.changed, false);
+
+  // Real drop after 1 hour: 80 -> 60 (20%/h => runway 3h)
+  st = updateUsageHistory(st.history, [{ name: "Gemini Models", fiveHour: { pct: 60, resetAt: "r1" }, weekly: null }], t0 + 3600000);
+  assert.equal(st.changed, true);
+  const rw = computeRunway(st.history["Gemini Models:fiveHour"], 60);
+  assert.equal(rw.hours, 3);
+  assert.equal(rw.ratePerHour, 20);
+
+  // New reset cycle clears history
+  st = updateUsageHistory(st.history, [{ name: "Gemini Models", fiveHour: { pct: 100, resetAt: "r2" }, weekly: null }], t0 + 7200000);
+  assert.equal(st.changed, true);
+  assert.equal(st.history["Gemini Models:fiveHour"].length, 1);
+  assert.equal(computeRunway(st.history["Gemini Models:fiveHour"], 100), null);
 });
 
 test("UI bundle compiles cleanly without syntax errors", () => {

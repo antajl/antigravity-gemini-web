@@ -6,9 +6,11 @@ import { BRIDGE_BASE, BRIDGE_HOST, BRIDGE_PORT, MEDIA_DIR, UPLOADS_DIR, ensureDa
 import { GeminiSession } from "./gemini.mjs";
 import { enhancePrompt } from "./enhancer.mjs";
 import { fetchAgyUsage } from "./usage.mjs";
+import { runCleanup, startAutoCleanup } from "./cleanup.mjs";
 import { adoptDraftTurns, deleteTurn, isDraftConvId, loadHistory, loadProjects, loadState, saveHistory, saveState, upsertTurn } from "./store.mjs";
 
 ensureDataDirs();
+startAutoCleanup();
 const session = new GeminiSession();
 
 const CORS = {
@@ -131,6 +133,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && route === "/usage") {
       const force = url.searchParams.get("refresh") === "1";
       return sendJson(res, 200, { ok: true, ...(await fetchAgyUsage({ force })) });
+    }
+    if (req.method === "POST" && route === "/cleanup") {
+      return sendJson(res, 200, { ok: true, ...runCleanup() });
     }
     if (req.method === "POST" && route === "/enhance") {
       const body = await readBody(req);

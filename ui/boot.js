@@ -61,7 +61,7 @@ const gwaIsOwnNode = (node) => {
   if (!node || node.nodeType !== 1) return false;
   if (typeof node.id === "string" && node.id.startsWith("gwa-")) return true;
   if (node.className && typeof node.className === "string" && /\bgwa-/.test(node.className)) return true;
-  return Boolean(node.closest?.(".gwa-turn, .gwa-right-group, .gwa-attach-strip, .gwa-menu, .gwa-submenu, .gwa-usage-pill, .gwa-usage-popover, .gwa-toast, #gwa-file-input"));
+  return Boolean(node.closest?.(".gwa-turn, .gwa-right-group, .gwa-attach-strip, .gwa-menu, .gwa-submenu, .gwa-usage-pill, .gwa-usage-popover, .gwa-usage-alert, .gwa-btn-undo, .gwa-toast, #gwa-file-input"));
 };
 
 const gwaScheduleSync = () => {
@@ -108,6 +108,8 @@ window.__GWA_REMOVE__ = () => {
   if (gwaRafId) { cancelAnimationFrame(gwaRafId); gwaRafId = 0; }
   gwaStopUsagePolling();
   gwaCloseUsagePopover();
+  if (typeof gwaCloseUsageAlert === "function") gwaCloseUsageAlert();
+  if (typeof gwaClearEnhancerUndo === "function") gwaClearEnhancerUndo();
   if (gwaState.enhanceAbortCtrl) { try { gwaState.enhanceAbortCtrl.abort(); } catch {} gwaState.enhanceAbortCtrl = null; }
   gwaThemeObserver.disconnect();
   gwaObserver.disconnect();
@@ -120,7 +122,7 @@ window.__GWA_REMOVE__ = () => {
   gwaRestoreNativeControls();
   gwaCloseMenu();
   document.querySelectorAll(".gwa-trim-minh").forEach((el) => el.classList.remove("gwa-trim-minh"));
-  document.querySelectorAll(".gwa-attach-strip, .gwa-right-group, .gwa-model-btn, .gwa-attach-btn, .gwa-agy-badge, .gwa-turn, .gwa-usage-pill, .gwa-usage-popover, .gwa-toast").forEach((el) => el.remove());
+  document.querySelectorAll(".gwa-attach-strip, .gwa-right-group, .gwa-model-btn, .gwa-attach-btn, .gwa-agy-badge, .gwa-turn, .gwa-usage-pill, .gwa-usage-popover, .gwa-usage-alert, .gwa-toast").forEach((el) => el.remove());
   const oldTh = document.getElementById(THREAD_ID);
   if (oldTh) oldTh.remove();
   const lb = document.getElementById(LIGHTBOX_ID);

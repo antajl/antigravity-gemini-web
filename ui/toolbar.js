@@ -171,6 +171,7 @@ function gwaSubmitFromComposer() {
   const readyAtts = gwaState.stagedAttachments.filter((a) => !a.uploading && a.fileName);
   if (!text && !readyAtts.length) return;
   if (gwaState.stagedAttachments.some((a) => a.uploading)) return;
+  if (typeof gwaClearEnhancerUndo === "function") gwaClearEnhancerUndo();
   gwaClearInput(inp);
   gwaClearStagedAttachments();
   gwaSendTurn({ text, attachments: readyAtts });
@@ -234,7 +235,7 @@ function gwaMountControls() {
   ctxBtn.type = "button";
   ctxBtn.className = "gwa-btn gwa-btn-ctx";
   ctxBtn.title = gwaT("contextTitle");
-  ctxBtn.textContent = gwaT("contextBtn");
+  ctxBtn.innerHTML = `${CTX_SVG}<span>${gwaEsc(gwaT("contextBtn"))}</span>`;
   ctxBtn.addEventListener("click", (e) => {
     e.preventDefault(); e.stopPropagation();
     gwaState.includeCtx = !gwaState.includeCtx;
@@ -247,7 +248,7 @@ function gwaMountControls() {
   chromeBtn.type = "button";
   chromeBtn.className = "gwa-btn gwa-btn-chrome";
   chromeBtn.title = gwaT("browserTitle");
-  chromeBtn.textContent = gwaT("browserBtn");
+  chromeBtn.innerHTML = `${BROWSER_SVG}<span>${gwaEsc(gwaT("browserBtn"))}</span>`;
   chromeBtn.addEventListener("click", async (e) => {
     e.preventDefault(); e.stopPropagation();
     gwaState.chromeVisible = !gwaState.chromeVisible;
@@ -269,8 +270,10 @@ function gwaMountControls() {
   });
 
   const enhanceBtn = typeof gwaCreateEnhancerBtn === "function" ? gwaCreateEnhancerBtn(nativeModel) : null;
+  const undoBtn = typeof gwaCreateUndoBtn === "function" ? gwaCreateUndoBtn(nativeModel) : null;
   rightGroup.append(toggle);
   if (enhanceBtn) rightGroup.append(enhanceBtn);
+  if (undoBtn) rightGroup.append(undoBtn);
   rightGroup.append(ctxBtn, chromeBtn);
   [toggle, ctxBtn, chromeBtn].forEach((b) => gwaMirrorTypography(nativeModel, b));
 

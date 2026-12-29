@@ -24,6 +24,7 @@ const UI_ORDER = [
   "thread.js",
   "enhancer.js",
   "usage.js",
+  "usage-popover.js",
   "toolbar.js",
   "boot.js",
 ];
@@ -32,6 +33,7 @@ export function buildBundle() {
   const css = [
     fs.readFileSync(path.join(__dirname, "ui", "styles.css"), "utf8"),
     fs.readFileSync(path.join(__dirname, "ui", "usage.css"), "utf8"),
+    fs.readFileSync(path.join(__dirname, "ui", "responsive.css"), "utf8"),
   ].join("\n\n");
   const gemSvg = fs.readFileSync(path.join(__dirname, "ui", "icons", "gemini-color.svg"));
   const agySvg = fs.readFileSync(path.join(__dirname, "ui", "icons", "antigravity-color.svg"));

@@ -26,6 +26,17 @@ function gwaFormatResetEta(isoStr) {
   return `${Math.max(1, mins)}${gwaT("minUnit")}`;
 }
 
+function gwaFormatRunway(runway) {
+  const h = Number(runway?.hours);
+  if (!Number.isFinite(h) || h <= 0) return "";
+  const totalMins = Math.max(1, Math.round(h * 60));
+  if (totalMins >= 24 * 60) return `~${Math.round(totalMins / (24 * 60))}${gwaT("dayUnit")}`;
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hrs >= 1) return `~${hrs}${gwaT("hourUnit")}${mins > 0 ? ` ${mins}${gwaT("minUnit")}` : ""}`;
+  return `~${mins}${gwaT("minUnit")}`;
+}
+
 function gwaComputePace(pct, isoStr, spanMs) {
   if (pct == null || !isoStr) return null;
   const ts = Date.parse(isoStr);
@@ -42,8 +53,7 @@ function gwaComputePace(pct, isoStr, spanMs) {
 function gwaDetectActiveFamily() {
   const el = document.querySelector('[data-testid="model-selector-trigger"]');
   const txt = (el?.textContent || "").trim();
-  if (/claude|opus|sonnet|haiku|gpt|openai/i.test(txt)) return "claude";
-  return "gemini";
+  return /claude|opus|sonnet|haiku|gpt|openai/i.test(txt) ? "claude" : "gemini";
 }
 
 function gwaPickActivePool(groups) {
@@ -140,113 +150,11 @@ function gwaMountUsagePill(comp, nativeModel, flexRow) {
     e.stopPropagation();
     gwaOpenUsagePopover(pill);
   });
-
   const footer = flexRow?.parentElement;
-  if (footer && footer !== comp && footer.children.length >= 2) {
-    footer.insertBefore(pill, footer.lastElementChild);
-  } else if (flexRow && flexRow !== comp) {
-    flexRow.appendChild(pill);
-  } else {
-    comp.appendChild(pill);
-  }
+  if (footer && footer !== comp && footer.children.length >= 2) footer.insertBefore(pill, footer.lastElementChild);
+  else if (flexRow && flexRow !== comp) flexRow.appendChild(pill);
+  else comp.appendChild(pill);
   gwaRenderUsagePill();
-}
-
-function gwaRenderUsageRow(label, bucket, spanMs) {
-  if (!bucket) return "";
-  const pct = Math.max(0, Math.min(100, Number(bucket.pct) || 0));
-  const pctInt = Math.round(pct);
-  const color = gwaQuotaColor(pct);
-  const eta = gwaFormatResetEta(bucket.resetAt);
-  const pace = gwaComputePace(pct, bucket.resetAt, spanMs);
-  let markHtml = "";
-  let rowTitle = "";
-  if (pace) {
-    const pLabel = pace.trend === "fast" ? gwaT("usagePaceFast") : pace.trend === "slow" ? gwaT("usagePaceSlow") : gwaT("usagePaceOk");
-    const sign = pace.delta > 0 ? `+${pace.delta}%` : pace.delta < 0 ? `${pace.delta}%` : "";
-    rowTitle = `${gwaT("usageExpected")} ${pace.expectedPct}% · ${pLabel}${sign ? ` (${sign})` : ""}`;
-    markHtml = `<span class="gwa-usage-pace-mark" style="left:${pace.expectedPct}%"></span>`;
-  }
-  const etaHtml = eta ? `<span class="gwa-usage-eta">${gwaEsc(eta)}</span>` : "";
-  return `<div class="gwa-usage-row" title="${gwaEsc(rowTitle)}">` +
-    `<div class="gwa-usage-row-top"><span>${gwaEsc(label)}</span><span class="gwa-usage-meta"><strong>${pctInt}%</strong>${etaHtml}</span></div>` +
-    `<div class="gwa-usage-track"><div class="gwa-usage-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>${markHtml}</div>` +
-    `</div>`;
-}
-
-function gwaRenderUsagePopoverBody(pop) {
-  const groups = gwaState.usage?.groups || [];
-  const activeFam = gwaDetectActiveFamily();
-  const body = pop.querySelector(".gwa-usage-body");
-  const foot = pop.querySelector(".gwa-usage-foot");
-  if (!body || !foot) return;
-
-  if (!groups.length) {
-    body.innerHTML = `<div class="gwa-usage-empty">${gwaEsc(gwaState.usageError || gwaT("usageLoading"))}</div>`;
-    foot.textContent = "";
-    return;
-  }
-
-  body.innerHTML = groups.map((g) => {
-    const isActive = g.family === activeFam;
-    const badge = isActive ? `<span class="gwa-usage-active-tag">${gwaEsc(gwaT("usageActivePool"))}</span>` : "";
-    const rows = [
-      gwaRenderUsageRow(gwaT("usage5hFull"), g.fiveHour, GWA_FIVE_H_MS),
-      gwaRenderUsageRow(gwaT("usageWkFull"), g.weekly, GWA_WEEK_MS),
-    ].join("");
-    return `<div class="gwa-usage-pool">` +
-      `<div class="gwa-usage-pool-hdr"><span>${gwaEsc(gwaPoolShortName(g))}</span>${badge}</div>` +
-      rows +
-      `</div>`;
-  }).join("");
-
-  if (gwaState.usage?.fetchedAt) {
-    const t = new Date(gwaState.usage.fetchedAt);
-    const stamp = t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    foot.textContent = gwaState.usageError
-      ? `${gwaT("usageUnavailable")} (${stamp})`
-      : `${gwaT("usageUpdatedAgo")} ${stamp}`;
-  } else {
-    foot.textContent = "";
-  }
-}
-
-function gwaPositionUsagePopover(pop, anchor) {
-  const ar = anchor.getBoundingClientRect();
-  const pr = pop.getBoundingClientRect();
-  pop.style.left = `${Math.max(8, Math.min(window.innerWidth - pr.width - 8, ar.right - pr.width))}px`;
-  pop.style.top = `${Math.max(8, ar.top - pr.height - 6)}px`;
-}
-
-function gwaCloseUsagePopover() {
-  document.getElementById(USAGE_POPOVER_ID)?.remove();
-}
-
-function gwaOpenUsagePopover(anchor) {
-  if (document.getElementById(USAGE_POPOVER_ID)) { gwaCloseUsagePopover(); return; }
-  if (typeof gwaCloseMenu === "function") gwaCloseMenu();
-  const pop = document.createElement("div");
-  pop.id = USAGE_POPOVER_ID;
-  pop.className = "gwa-usage-popover";
-  const hdr = document.createElement("div");
-  hdr.className = "gwa-menu-header";
-  hdr.innerHTML = `<span>${gwaEsc(gwaT("usageHeader"))}</span>`;
-  const refBtn = document.createElement("button");
-  refBtn.type = "button";
-  refBtn.className = "gwa-menu-refresh";
-  refBtn.title = gwaT("usageRefresh");
-  refBtn.innerHTML = REFRESH_SVG;
-  refBtn.addEventListener("click", (e) => { e.stopPropagation(); gwaRefreshUsage(true); });
-  hdr.appendChild(refBtn);
-  const body = document.createElement("div");
-  body.className = "gwa-usage-body";
-  const foot = document.createElement("div");
-  foot.className = "gwa-usage-foot";
-  pop.append(hdr, body, foot);
-  document.body.appendChild(pop);
-  gwaRenderUsagePopoverBody(pop);
-  gwaPositionUsagePopover(pop, anchor);
-  if (!gwaState.usage?.groups?.length) gwaRefreshUsage(true);
 }
 
 async function gwaRefreshUsage(force = false) {
@@ -259,6 +167,7 @@ async function gwaRefreshUsage(force = false) {
     if (Array.isArray(data.groups)) {
       gwaState.usage = { groups: data.groups, fetchedAt: data.fetchedAt || Date.now() };
       gwaState.usageError = "";
+      if (typeof gwaCheckUsageAlerts === "function") gwaCheckUsageAlerts(data.groups);
     }
   } catch (err) {
     gwaState.usageError = err?.message || gwaT("usageUnavailable");
@@ -268,9 +177,9 @@ async function gwaRefreshUsage(force = false) {
     gwaRenderUsagePill();
     const pop = document.getElementById(USAGE_POPOVER_ID);
     const pill = document.querySelector(".gwa-usage-pill");
-    if (pop) {
+    if (pop && typeof gwaRenderUsagePopoverBody === "function") {
       gwaRenderUsagePopoverBody(pop);
-      if (pill) gwaPositionUsagePopover(pop, pill);
+      if (pill && typeof gwaPositionUsagePopover === "function") gwaPositionUsagePopover(pop, pill);
     }
   }
 }

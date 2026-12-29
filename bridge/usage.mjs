@@ -1,9 +1,77 @@
+import fs from "node:fs";
+import path from "node:path";
 import { spawn } from "node:child_process";
-import { findAgyBinary } from "./config.mjs";
+import { USAGE_HISTORY_FILE, ensureDataDirs, findAgyBinary } from "./config.mjs";
 
 const DEFAULT_CACHE_TTL_MS = 30000;
+const MAX_HISTORY_ENTRIES = 200;
 let cache = { fetchedAt: 0, groups: [] };
 let inFlight = null;
+
+function readUsageHistory() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(USAGE_HISTORY_FILE, "utf8"));
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeUsageHistory(data) {
+  try {
+    ensureDataDirs();
+    const dir = path.dirname(USAGE_HISTORY_FILE);
+    const tmp = path.join(dir, `.${path.basename(USAGE_HISTORY_FILE)}.${process.pid}.${Date.now()}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
+    fs.renameSync(tmp, USAGE_HISTORY_FILE);
+  } catch {
+    // non-fatal
+  }
+}
+
+export function updateUsageHistory(history, groups, now = Date.now()) {
+  const next = history && typeof history === "object" ? history : {};
+  let changed = false;
+
+  for (const g of Array.isArray(groups) ? groups : []) {
+    for (const winKey of ["fiveHour", "weekly"]) {
+      const bucket = g?.[winKey];
+      if (!bucket || !Number.isFinite(bucket.pct)) continue;
+      const key = `${g.name}:${winKey}`;
+      const list = Array.isArray(next[key]) ? next[key] : (next[key] = []);
+      const last = list.length ? list[list.length - 1] : null;
+      const resetAt = String(bucket.resetAt || "");
+
+      if (!last) {
+        list.push({ ts: now, pct: bucket.pct, resetAt });
+        changed = true;
+      } else if (bucket.pct > last.pct + 1.0 && resetAt && resetAt !== last.resetAt) {
+        next[key] = [{ ts: now, pct: bucket.pct, resetAt }];
+        changed = true;
+      } else if (bucket.pct < last.pct - 0.05) {
+        list.push({ ts: now, pct: bucket.pct, resetAt });
+        if (list.length > MAX_HISTORY_ENTRIES) next[key] = list.slice(-MAX_HISTORY_ENTRIES);
+        changed = true;
+      }
+    }
+  }
+  return { history: next, changed };
+}
+
+export function computeRunway(entries, currentPct) {
+  if (!Array.isArray(entries) || entries.length < 2 || !Number.isFinite(currentPct) || currentPct <= 0) {
+    return null;
+  }
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  const hours = (Number(last.ts) - Number(first.ts)) / 3600000;
+  const spent = Number(first.pct) - currentPct;
+  if (!Number.isFinite(hours) || hours < 0.05 || spent <= 0.5) return null;
+  const ratePerHour = spent / hours;
+  const remHours = currentPct / ratePerHour;
+  if (!Number.isFinite(remHours) || remHours <= 0) return null;
+  return { hours: +remHours.toFixed(2), ratePerHour: +ratePerHour.toFixed(2) };
+}
 
 function detectFamily(name) {
   const s = String(name || "");
@@ -122,6 +190,12 @@ export async function fetchAgyUsage({ force = false, cacheTtlMs = DEFAULT_CACHE_
         throw new Error("agy usage returned no quota data");
       }
       const fetchedAt = Date.now();
+      const { history, changed } = updateUsageHistory(readUsageHistory(), groups, fetchedAt);
+      if (changed) writeUsageHistory(history);
+      for (const g of groups) {
+        if (g.fiveHour) g.fiveHour.runway = computeRunway(history[`${g.name}:fiveHour`], g.fiveHour.pct);
+        if (g.weekly) g.weekly.runway = computeRunway(history[`${g.name}:weekly`], g.weekly.pct);
+      }
       cache = { fetchedAt, groups };
       return { groups, fetchedAt, cached: false };
     } finally {

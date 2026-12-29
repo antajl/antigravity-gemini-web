@@ -15,7 +15,11 @@ export const HISTORY_FILE = path.join(DATA_DIR, "history.json");
 export const STATE_FILE = path.join(DATA_DIR, "state.json");
 export const PROJECTS_FILE = path.join(DATA_DIR, "projects.json");
 export const SYNC_STATE_FILE = path.join(DATA_DIR, "sync_state.json");
+export const USAGE_HISTORY_FILE = path.join(DATA_DIR, "usage-history.json");
 export const WIN_CTL_SCRIPT = path.join(__dirname, "win_ctl.ps1");
+
+export const MEDIA_MAX_AGE_DAYS = Math.max(1, Number(process.env.GWA_MEDIA_MAX_AGE_DAYS) || 14);
+export const MEDIA_MAX_MB = Math.max(10, Number(process.env.GWA_MEDIA_MAX_MB) || 200);
 
 export const BRIDGE_HOST = "127.0.0.1";
 export const BRIDGE_PORT = Number(process.env.GWA_PORT) || 18788;

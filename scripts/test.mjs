@@ -13,6 +13,8 @@ const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gwa-test-"));
 process.env.GWA_DATA_DIR = tmpDataDir;
 
 const store = await import("../bridge/store.mjs");
+const { parseAgyUsage } = await import("../bridge/usage.mjs");
+const { buildEnhancerPrompt, cleanEnhancedReply } = await import("../bridge/enhancer.mjs");
 const { buildBundle } = await import("../inject.mjs");
 
 test.after(() => {
@@ -114,6 +116,81 @@ test("anchor matching strips relative timestamps and never falls back to wrong n
   );
   assert.equal(missed, null);
   assert.equal(ctx.gwaFindTopInsertionRef({}, kids), kids[1]);
+});
+
+test("draft conversation IDs are excluded from persisted history and adopted cleanly", () => {
+  assert.equal(store.isDraftConvId("default"), true);
+  assert.equal(store.isDraftConvId("draft:proj-1"), true);
+  assert.equal(store.isDraftConvId("4ac49ad1-9e47-4691-bcdc-1a9de277c587"), false);
+
+  store.saveHistory({
+    default: [{ id: 1, user: "stale", reply: "r" }],
+    "draft:abc": [{ id: 2, user: "tmp", reply: "r" }],
+    "conv-real-1": [{ id: 3, user: "ok", reply: "r" }],
+  });
+  const loaded = store.loadHistory();
+  assert.equal("default" in loaded, false);
+  assert.equal("draft:abc" in loaded, false);
+  assert.equal(loaded["conv-real-1"].length, 1);
+
+  const adopted = store.adoptDraftTurns("conv-new-1", [
+    { id: 10, user: "draft-q", reply: "draft-a", pending: false, afterHostCount: 0, afterHostSnippet: "" },
+    { id: 11, user: "still-running", reply: "", pending: true },
+  ]);
+  assert.equal(adopted.length, 1);
+  assert.equal(adopted[0].id, 10);
+  assert.equal(store.loadHistory()["conv-new-1"].length, 1);
+});
+
+test("parseAgyUsage parses pools, clamps percentages, and handles empty reset", () => {
+  const sample = [
+    "Gemini Models\tWeekly Limit Remaining\t56%\t2027-01-02T21:53:09Z",
+    "Gemini Models\tFive Hour Limit Remaining\t86%\t2026-12-29T22:36:32Z",
+    "Claude and GPT models\tWeekly Limit Remaining\t120%\t2027-01-02T18:40:20Z",
+    "Claude and GPT models\tFive Hour Limit Remaining\t100%\t",
+    "malformed line",
+  ].join("\n");
+  const groups = parseAgyUsage(sample);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].family, "gemini");
+  assert.equal(groups[0].fiveHour.pct, 86);
+  assert.equal(groups[0].weekly.pct, 56);
+  assert.equal(groups[1].family, "claude");
+  assert.equal(groups[1].weekly.pct, 100);
+  assert.equal(groups[1].fiveHour.pct, 100);
+  assert.equal(groups[1].fiveHour.resetAt, "");
+});
+
+test("enhancer prompt builder and reply cleaner handle fences and preambles", () => {
+  const prompt = buildEnhancerPrompt({
+    text: "сделай кнопку синей",
+    context: "[Пользователь]: Посмотри на тулбар",
+    projectName: "GeminiWebAddon",
+  });
+  assert.match(prompt, /\[Project\]: GeminiWebAddon/);
+  assert.match(prompt, /\[Recent context\]:/);
+  assert.match(prompt, /\[User draft\]:\s*сделай кнопку синей/);
+
+  assert.equal(
+    cleanEnhancedReply("```markdown\nУлучшенный промпт: Измени цвет кнопки.\nВторая строка.\n```"),
+    "Измени цвет кнопки.\nВторая строка."
+  );
+  assert.equal(cleanEnhancedReply('"Improved prompt: Refactor ui/toolbar.js"'), "Improved prompt: Refactor ui/toolbar.js");
+  assert.equal(cleanEnhancedReply("Improved prompt: Refactor ui/toolbar.js"), "Refactor ui/toolbar.js");
+});
+
+test("i18n includes enhancer and usage keys in RU and EN", () => {
+  const i18nCode = fs.readFileSync(path.join(ROOT, "ui", "i18n.js"), "utf8");
+  const ruCtx = vm.createContext({ navigator: { languages: ["ru-RU"], language: "ru-RU" }, document: { documentElement: { lang: "en" } } });
+  vm.runInContext(i18nCode, ruCtx);
+  assert.equal(ruCtx.gwaT("enhanceBtn"), "Enhancer");
+  assert.equal(ruCtx.gwaT("usage5h"), "5ч");
+  assert.equal(ruCtx.gwaT("usageWk"), "Нед");
+
+  const enCtx = vm.createContext({ navigator: { languages: ["en-US"], language: "en-US" }, document: { documentElement: { lang: "en" } } });
+  vm.runInContext(i18nCode, enCtx);
+  assert.equal(enCtx.gwaT("usage5h"), "5h");
+  assert.equal(enCtx.gwaT("usageWk"), "Wk");
 });
 
 test("UI bundle compiles cleanly without syntax errors", () => {

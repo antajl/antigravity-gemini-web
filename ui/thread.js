@@ -21,7 +21,6 @@ function gwaBuildTurnNode(t, convId) {
   const wrap = document.createElement("div");
   wrap.className = "gwa-turn" + (t.error ? " gwa-has-error" : "") + (t.pending ? " gwa-is-pending" : "");
   wrap.dataset.gwaTurnId = String(t.id);
-
   const userWrap = document.createElement("div");
   userWrap.className = "gwa-user-wrap";
   if (Array.isArray(t.attachments) && t.attachments.length) {
@@ -30,9 +29,7 @@ function gwaBuildTurnNode(t, convId) {
     for (const att of t.attachments) {
       if (att.isImage && att.previewUrl) {
         const img = document.createElement("img");
-        img.className = "gwa-user-thumb";
-        img.src = att.previewUrl;
-        img.alt = att.name || "";
+        img.className = "gwa-user-thumb"; img.src = att.previewUrl; img.alt = att.name || "";
         img.addEventListener("click", () => gwaOpenLightbox(att.previewUrl));
         filesRow.appendChild(img);
       } else {
@@ -46,58 +43,32 @@ function gwaBuildTurnNode(t, convId) {
   }
   if (t.user) {
     const ub = document.createElement("div");
-    ub.className = "gwa-user-bubble";
-    ub.textContent = t.user;
+    ub.className = "gwa-user-bubble"; ub.textContent = t.user;
     userWrap.appendChild(ub);
   }
   wrap.appendChild(userWrap);
 
-  const card = document.createElement("div");
-  card.className = "gwa-reply-card";
-
-  const meta = document.createElement("div");
-  meta.className = "gwa-reply-meta";
+  const card = document.createElement("div"); card.className = "gwa-reply-card";
+  const meta = document.createElement("div"); meta.className = "gwa-reply-meta";
   meta.innerHTML = `<span class="gwa-reply-meta-left">${GEMINI_SVG}<span class="gwa-live-timer">${gwaEsc(gwaFormatMetaLabel(t))}</span></span>`;
-
-  const actions = document.createElement("span");
-  actions.className = "gwa-reply-actions";
+  const actions = document.createElement("span"); actions.className = "gwa-reply-actions";
+  const mkBtn = (cls, html, fn) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = cls; b.innerHTML = html;
+    b.addEventListener("click", fn);
+    return b;
+  };
   if (t.pending) {
-    const stopBtn = document.createElement("button");
-    stopBtn.type = "button";
-    stopBtn.className = "gwa-mini-btn";
-    stopBtn.textContent = gwaT("stop");
-    stopBtn.addEventListener("click", () => { gwaApi("POST", "/stop").catch(() => {}); if (gwaState.abortCtrl) { try { gwaState.abortCtrl.abort(); } catch {} } });
-    actions.appendChild(stopBtn);
+    actions.appendChild(mkBtn("gwa-mini-btn", gwaEsc(gwaT("stop")), () => { gwaApi("POST", "/stop").catch(() => {}); try { gwaState.abortCtrl?.abort(); } catch {} }));
   } else {
-    if (t.reply) {
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "gwa-mini-btn";
-      copyBtn.innerHTML = `${COPY_SVG}<span>${gwaEsc(gwaT("copy"))}</span>`;
-      copyBtn.addEventListener("click", () => navigator.clipboard?.writeText(t.reply).catch(() => {}));
-      actions.appendChild(copyBtn);
-    }
-    const retryBtn = document.createElement("button");
-    retryBtn.type = "button";
-    retryBtn.className = "gwa-mini-btn";
-    retryBtn.innerHTML = `${RETRY_SVG}<span>${gwaEsc(gwaT("retry"))}</span>`;
-    retryBtn.addEventListener("click", () => gwaSendTurn({
-      text: t.user || "",
-      attachments: Array.isArray(t.attachments) ? t.attachments : [],
-      replaceTurnId: t.id,
-      anchor: { afterHostCount: t.afterHostCount, afterHostSnippet: t.afterHostSnippet },
-    }));
-    actions.appendChild(retryBtn);
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "gwa-mini-btn gwa-danger";
-    delBtn.innerHTML = `${TRASH_SVG}<span>${gwaEsc(gwaT("delete"))}</span>`;
-    delBtn.addEventListener("click", () => gwaDeleteTurn(convId, t.id));
-    actions.appendChild(delBtn);
+    if (t.reply) actions.appendChild(mkBtn("gwa-mini-btn", `${COPY_SVG}<span>${gwaEsc(gwaT("copy"))}</span>`, () => navigator.clipboard?.writeText(t.reply).catch(() => {})));
+    actions.appendChild(mkBtn("gwa-mini-btn", `${RETRY_SVG}<span>${gwaEsc(gwaT("retry"))}</span>`, () => gwaSendTurn({
+      text: t.user || "", attachments: Array.isArray(t.attachments) ? t.attachments : [],
+      replaceTurnId: t.id, anchor: { afterHostCount: t.afterHostCount, afterHostSnippet: t.afterHostSnippet },
+    })));
+    actions.appendChild(mkBtn("gwa-mini-btn gwa-danger", `${TRASH_SVG}<span>${gwaEsc(gwaT("delete"))}</span>`, () => gwaDeleteTurn(convId, t.id)));
   }
-  meta.appendChild(actions);
-  card.appendChild(meta);
+  meta.appendChild(actions); card.appendChild(meta);
 
   const body = document.createElement("div");
   body.className = "gwa-body-slot";
@@ -125,9 +96,7 @@ function gwaBuildTurnNode(t, convId) {
     grid.className = "gwa-images";
     for (const im of t.images) {
       const img = document.createElement("img");
-      img.className = "gwa-img";
-      img.src = im.url;
-      img.alt = im.alt || "Gemini Image";
+      img.className = "gwa-img"; img.src = im.url; img.alt = im.alt || "Gemini Image";
       img.addEventListener("click", () => gwaOpenLightbox(im.url));
       grid.appendChild(img);
     }
@@ -157,16 +126,28 @@ function gwaUpdateStreamingTurn(turnObj) {
 }
 
 function gwaRenderThread(forceScroll = false) {
-  const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
-  if (!vp) return;
   const convId = gwaGetConvId();
-  gwaState.currentConvId = convId;
+  if (gwaState.currentConvId !== convId) {
+    gwaHandleConvTransition(gwaState.currentConvId, convId);
+    gwaState.currentConvId = convId;
+    gwaState.lastRenderSig = "";
+  }
+  const turns = Array.isArray(gwaState.turnsByConv[convId]) ? gwaState.turnsByConv[convId] : [];
+  const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+  if (!vp) {
+    const sig = `${convId}|new|${turns.map((t) => `${t.id}:${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}`).join(",")}`;
+    const th = turns.length ? gwaEnsureNewChatThread(gwaFindComposer()) : (document.getElementById(THREAD_ID)?.remove(), null);
+    if (!th || (!forceScroll && sig === gwaState.lastRenderSig && th.querySelectorAll(".gwa-turn").length === turns.length)) return;
+    gwaState.lastRenderSig = sig;
+    th.innerHTML = "";
+    for (const t of turns) th.appendChild(gwaBuildTurnNode(t, convId));
+    if (forceScroll) th.scrollTop = th.scrollHeight;
+    return;
+  }
   const host = gwaFindHostContainer(vp);
   if (!host) return;
   const oldThread = document.getElementById(THREAD_ID);
   if (oldThread) oldThread.remove();
-
-  const turns = Array.isArray(gwaState.turnsByConv[convId]) ? gwaState.turnsByConv[convId] : [];
   const nativeKids = gwaGetNativeKids(host);
   const firstMsg = nativeKids.find((el) => !/^H[1-6]$/i.test(el.tagName)) || null;
   const lastMsg = nativeKids.length ? nativeKids[nativeKids.length - 1] : null;
@@ -232,8 +213,11 @@ async function gwaLoadHistory() {
     const data = await gwaApi("GET", "/history");
     if (data.turnsByConv) {
       const next = { ...data.turnsByConv };
+      const curCid = gwaState.currentConvId;
       for (const [cid, list] of Object.entries(gwaState.turnsByConv || {})) {
-        const pending = Array.isArray(list) ? list.filter((t) => t && t.pending) : [];
+        if (!Array.isArray(list) || !list.length) continue;
+        if (gwaIsDraftConvId(cid) && cid === curCid) { next[cid] = list.slice(); continue; }
+        const pending = list.filter((t) => t && t.pending);
         if (!pending.length) continue;
         const base = Array.isArray(next[cid]) ? next[cid].slice() : [];
         for (const p of pending) { if (!base.some((t) => String(t.id) === String(p.id))) base.push(p); }

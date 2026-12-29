@@ -150,11 +150,11 @@ export class GeminiSession {
     });
   }
 
-  async chat({ text = "", context = "", model = "", reasoning = "", attachments = [], projectId = "", projectName = "", convId = "default", timeoutMs = 180000, onProgress = () => {} }) {
+  async chat({ text = "", context = "", model = "", reasoning = "", attachments = [], projectId = "", projectName = "", convId = "default", rawPrompt = "", projectKeyOverride = "", skipRename = false, timeoutMs = 180000, onProgress = () => {} }) {
     if (this.busy) throw new Error("Предыдущий запрос к Gemini Web ещё выполняется.");
     const promptBody = String(text || "").trim() || "(см. прикреплённые файлы)";
-    const prompt = context ? `Контекст недавней переписки из рабочего чата (используй только если релевантно):\n${context}\n\n---\nСообщение пользователя:\n${promptBody}` : promptBody;
-    const projectKey = makeProjectKey({ projectId, projectName, convId });
+    const prompt = rawPrompt || (context ? `Контекст недавней переписки из рабочего чата (используй только если релевантно):\n${context}\n\n---\nСообщение пользователя:\n${promptBody}` : promptBody);
+    const projectKey = projectKeyOverride || makeProjectKey({ projectId, projectName, convId });
     this.busy = true;
     this.stopRequested = false;
     try {
@@ -261,7 +261,7 @@ export class GeminiSession {
               if (/\/app\/[a-z0-9]+/i.test(cur.url || "")) {
                 const existing = getProjectChat(projectKey);
                 setProjectChat(projectKey, { projectId, projectName, geminiUrl: cur.url });
-                if (projectName && existing?.renamedTo !== projectName) {
+                if (!skipRename && projectName && existing?.renamedTo !== projectName) {
                   onProgress({ type: "status", stage: "renaming", elapsedSec });
                   if (await renameChatToProject(page, projectName)) {
                     setProjectChat(projectKey, { renamedTo: projectName });

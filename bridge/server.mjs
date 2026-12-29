@@ -4,7 +4,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { BRIDGE_BASE, BRIDGE_HOST, BRIDGE_PORT, MEDIA_DIR, UPLOADS_DIR, ensureDataDirs } from "./config.mjs";
 import { GeminiSession } from "./gemini.mjs";
-import { deleteTurn, loadHistory, loadProjects, loadState, saveHistory, saveState, upsertTurn } from "./store.mjs";
+import { enhancePrompt } from "./enhancer.mjs";
+import { fetchAgyUsage } from "./usage.mjs";
+import { adoptDraftTurns, deleteTurn, isDraftConvId, loadHistory, loadProjects, loadState, saveHistory, saveState, upsertTurn } from "./store.mjs";
 
 ensureDataDirs();
 const session = new GeminiSession();
@@ -109,6 +111,7 @@ async function handleChatCommon(body, onProgress) {
     afterHostCount: Number.isInteger(body.afterHostCount) ? body.afterHostCount : -1,
     afterHostSnippet: String(body.afterHostSnippet || "").slice(0, 120),
   };
+  if (isDraftConvId(convId)) return turn;
   return upsertTurn(convId, turn, body.replaceTurnId || null);
 }
 
@@ -124,6 +127,22 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && route === "/status") {
       const gemini = await session.getStatus();
       return sendJson(res, 200, { ok: true, gemini, state: loadState(), projects: loadProjects() });
+    }
+    if (req.method === "GET" && route === "/usage") {
+      const force = url.searchParams.get("refresh") === "1";
+      return sendJson(res, 200, { ok: true, ...(await fetchAgyUsage({ force })) });
+    }
+    if (req.method === "POST" && route === "/enhance") {
+      const body = await readBody(req);
+      const saved = loadState();
+      const result = await enhancePrompt(session, {
+        text: body.text || "",
+        context: body.context || "",
+        projectName: body.projectName || "",
+        model: String(body.model || saved.selectedModel || "").trim(),
+        reasoning: String(body.reasoning || saved.selectedReasoning || "").trim(),
+      });
+      return sendJson(res, 200, { ok: true, ...result });
     }
     if (req.method === "GET" && route === "/models") {
       const models = await session.listModels();
@@ -193,10 +212,16 @@ const server = http.createServer(async (req, res) => {
       if (convId) return sendJson(res, 200, { ok: true, turns: Array.isArray(all[convId]) ? all[convId] : [] });
       return sendJson(res, 200, { ok: true, turnsByConv: all });
     }
+    if (req.method === "POST" && route === "/history/adopt") {
+      const body = await readBody(req);
+      const turns = adoptDraftTurns(body.convId || "", body.turns);
+      return sendJson(res, 200, { ok: true, turns });
+    }
     if (req.method === "DELETE" && route === "/history/turn") {
       const convId = url.searchParams.get("convId") || "default";
       const turnId = url.searchParams.get("turnId") || "";
       if (!turnId) return sendJson(res, 400, { ok: false, error: "Missing turnId" });
+      if (isDraftConvId(convId)) return sendJson(res, 200, { ok: true, removed: true });
       return sendJson(res, 200, { ok: true, ...deleteTurn(convId, turnId) });
     }
     if (req.method === "DELETE" && route === "/history") {

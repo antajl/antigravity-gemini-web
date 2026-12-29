@@ -1,6 +1,59 @@
+function gwaEnsureNewChatThread(comp) {
+  let th = document.getElementById(THREAD_ID);
+  if (!comp) { if (th) th.remove(); return null; }
+  let anchor = comp;
+  while (anchor.parentElement && anchor.parentElement !== document.body) {
+    const cs = getComputedStyle(anchor.parentElement);
+    if (cs.display === "flex" && cs.flexDirection === "column" && anchor.parentElement.clientHeight >= 220) break;
+    anchor = anchor.parentElement;
+  }
+  const parent = anchor.parentElement;
+  if (!parent) return null;
+  if (!th) {
+    th = document.createElement("div");
+    th.id = THREAD_ID;
+    th.className = "gwa-newchat-thread";
+  }
+  if (th.parentElement !== parent || th.nextSibling !== anchor) {
+    parent.insertBefore(th, anchor);
+  }
+  return th;
+}
+
+function gwaIsDraftConvId(id) {
+  const s = String(id || "").trim().toLowerCase();
+  return !s || s === "default" || s.startsWith("draft:");
+}
+
 function gwaGetConvId() {
   const m = location.pathname.match(/\/c\/([a-f0-9-]{8,64})/i);
-  return m ? m[1] : "default";
+  if (m) return m[1];
+  const { projectId, projectName } = typeof gwaGetProjectInfo === "function" ? gwaGetProjectInfo() : { projectId: "", projectName: "" };
+  const scope = String(projectId || "").trim() || String(projectName || "").trim().toLowerCase() || "global";
+  return `draft:${scope}`;
+}
+
+function gwaHandleConvTransition(prevId, nextId) {
+  if (!prevId || prevId === nextId) return;
+  const prevIsDraft = gwaIsDraftConvId(prevId);
+  const nextIsDraft = gwaIsDraftConvId(nextId);
+  if (prevIsDraft && !nextIsDraft) {
+    const draftTurns = Array.isArray(gwaState.turnsByConv[prevId]) ? gwaState.turnsByConv[prevId].filter(Boolean) : [];
+    const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+    const userMsgCount = vp
+      ? Array.from(vp.querySelectorAll("h5, h6")).filter((h) => !h.closest(".gwa-turn") && /^you said$/i.test((h.textContent || "").trim())).length
+      : 0;
+    const isFreshConv = draftTurns.length > 0 && !gwaState.turnsByConv[nextId] && userMsgCount <= 1;
+    if (isFreshConv) {
+      const migrated = draftTurns.map((t) => ({ ...t, afterHostCount: 0, afterHostSnippet: "" }));
+      gwaState.turnsByConv[nextId] = migrated;
+      const done = migrated.filter((t) => !t.pending);
+      if (done.length) gwaApi("POST", "/history/adopt", { convId: nextId, turns: done }).catch(() => {});
+    }
+    delete gwaState.turnsByConv[prevId];
+  } else if (nextIsDraft && !gwaState.busy) {
+    delete gwaState.turnsByConv[nextId];
+  }
 }
 
 function gwaFindHostContainer(vp) {

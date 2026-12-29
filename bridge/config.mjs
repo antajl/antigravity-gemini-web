@@ -59,4 +59,21 @@ export function findChromeBinary() {
   return null;
 }
 
+export function findAgyBinary() {
+  const candidates = [
+    process.env.GWA_AGY_PATH,
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "agy", "bin", "agy.exe"),
+    path.join(os.homedir(), "AppData", "Local", "agy", "bin", "agy.exe"),
+  ].filter(Boolean);
+
+  for (const p of candidates) {
+    try {
+      if (fs.statSync(p).isFile()) return p;
+    } catch {
+      // skip
+    }
+  }
+  return "agy";
+}
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

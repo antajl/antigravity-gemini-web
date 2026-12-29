@@ -22,8 +22,18 @@ function writeJsonAtomic(filePath, data) {
   fs.renameSync(tmp, filePath);
 }
 
+export function isDraftConvId(convId) {
+  const s = String(convId || "").trim().toLowerCase();
+  return !s || s === "default" || s.startsWith("draft:");
+}
+
 export function loadHistory() {
-  return readJson(HISTORY_FILE, {});
+  const all = readJson(HISTORY_FILE, {});
+  const clean = {};
+  for (const [k, v] of Object.entries(all)) {
+    if (!isDraftConvId(k) && Array.isArray(v)) clean[k] = v;
+  }
+  return clean;
 }
 
 export function saveHistory(map) {
@@ -65,6 +75,21 @@ export function upsertTurn(convId, turn, replaceTurnId = null) {
 
 export function appendTurn(convId, turn) {
   return upsertTurn(convId, turn, null);
+}
+
+export function adoptDraftTurns(convId, turns) {
+  const key = String(convId || "").trim();
+  if (isDraftConvId(key) || !Array.isArray(turns) || !turns.length) return [];
+  const all = loadHistory();
+  const base = Array.isArray(all[key]) ? all[key].slice() : [];
+  for (const t of turns) {
+    if (!t || t.pending || !t.id) continue;
+    if (base.some((x) => String(x?.id) === String(t.id))) continue;
+    base.push({ ...t, afterHostCount: 0, afterHostSnippet: "" });
+  }
+  all[key] = base.slice(-MAX_TURNS_PER_CONV);
+  saveHistory(all);
+  return all[key];
 }
 
 export function deleteTurn(convId, turnId) {

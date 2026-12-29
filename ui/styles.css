@@ -175,6 +175,11 @@
   display: flex; flex-direction: column; gap: 10px; width: 100%; padding-top: 12px;
   box-sizing: border-box; font-size: 12px; line-height: 17.2px; color: var(--gwa-fg);
 }
+.gwa-newchat-thread {
+  display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 768px;
+  max-height: 58vh; overflow-y: auto; margin: 0 auto 12px; padding: 0 8px 8px;
+  box-sizing: border-box; scrollbar-gutter: stable;
+}
 .gwa-user-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .gwa-user-files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 82%; }
 .gwa-user-thumb {

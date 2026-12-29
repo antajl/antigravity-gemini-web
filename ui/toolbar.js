@@ -157,6 +157,8 @@ function gwaUpdateToolbarLabels() {
   }
   const chromeBtn = document.querySelector(".gwa-btn-chrome");
   if (chromeBtn) chromeBtn.style.display = gwaState.active ? "inline-flex" : "none";
+  if (typeof gwaUpdateEnhancerBtn === "function") gwaUpdateEnhancerBtn();
+  if (typeof gwaRenderUsagePill === "function") gwaRenderUsagePill();
   gwaSyncNativeControls(gwaFindComposer());
   gwaRenderAttachmentStrip();
 }
@@ -181,6 +183,11 @@ function gwaMountControls() {
     comp.querySelectorAll(".gwa-model-btn").forEach((el, idx) => { if (idx > 0) el.remove(); });
     comp.querySelectorAll(".gwa-right-group").forEach((el, idx) => { if (idx > 0) el.remove(); });
     comp.querySelectorAll(".gwa-attach-btn").forEach((el, idx) => { if (idx > 0) el.remove(); });
+    if (!comp.querySelector(".gwa-usage-pill") && typeof gwaMountUsagePill === "function") {
+      const nm = comp.querySelector('[data-testid="model-selector-trigger"]');
+      const rg = comp.querySelector(".gwa-right-group");
+      gwaMountUsagePill(comp, nm, rg?.parentElement || null);
+    }
     gwaSyncNativeControls(comp);
     return;
   }
@@ -261,7 +268,10 @@ function gwaMountControls() {
     if (gwaState.active) { gwaRefreshModels(); gwaLoadHistory(); }
   });
 
-  rightGroup.append(toggle, ctxBtn, chromeBtn);
+  const enhanceBtn = typeof gwaCreateEnhancerBtn === "function" ? gwaCreateEnhancerBtn(nativeModel) : null;
+  rightGroup.append(toggle);
+  if (enhanceBtn) rightGroup.append(enhanceBtn);
+  rightGroup.append(ctxBtn, chromeBtn);
   [toggle, ctxBtn, chromeBtn].forEach((b) => gwaMirrorTypography(nativeModel, b));
 
   let child = nativeModel || modelBtn;
@@ -274,5 +284,6 @@ function gwaMountControls() {
   }
   if (flexRow && flexRow !== comp) flexRow.insertBefore(rightGroup, child.nextSibling);
   else modelRow.appendChild(rightGroup);
+  if (typeof gwaMountUsagePill === "function") gwaMountUsagePill(comp, nativeModel, flexRow);
   gwaUpdateToolbarLabels();
 }

@@ -87,7 +87,7 @@ Optional flags:
 | **Composer mode guard** | Stable | Hides native model selector and `+` button, highlights the composer border, and swaps the placeholder when Gemini Web mode is on |
 | **Adaptive theme** | Stable | Automatically follows Antigravity dark/light theme using Gemini Web palette tokens (`#a8c7fa` dark / `#0b57d0` light) and host CSS variables |
 | **Auto language (EN/RU)** | Stable | Detects system locale via `navigator.languages` and switches every label, tooltip, and status message |
-| **Media auto-cleanup** | Planned | Automatic pruning for older files in `data/media/` |
+| **Media auto-cleanup** | Stable | Automatically prunes files in `data/media/` and `data/uploads/` older than `GWA_MEDIA_MAX_AGE_DAYS` (14d) or above `GWA_MEDIA_MAX_MB` (200 MB) every 6h (`POST /cleanup`) |
 
 ## How It Works
 
@@ -129,6 +129,8 @@ uninstall.ps1 Clean removal script (keeps data/ unless -PurgeData is passed)
 | `GWA_CHROME_PORT` | `19333` | Hidden Chrome CDP port |
 | `GWA_CHROME_PATH` | auto-detect | Custom path to Chrome, Edge, or Brave executable |
 | `GWA_DATA_DIR` | `./data` | Custom directory for profile, history, uploads, and media |
+| `GWA_MEDIA_MAX_AGE_DAYS` | `14` | Auto-cleanup max file age in days for `data/media/` and `data/uploads/` |
+| `GWA_MEDIA_MAX_MB` | `200` | Auto-cleanup combined size cap (MB), oldest files pruned first |
 
 ### Useful Commands
 

@@ -18,10 +18,11 @@
 | **Bridge** | `bridge/gemini-actions.mjs` | Models, reasoning, uploads, project thread switching, chat auto-rename |
 | **Bridge** | `bridge/gemini.mjs` | `GeminiSession` orchestration, streaming poll loop, `<canvas>` image capture |
 | **Bridge** | `bridge/enhancer.mjs` | Prompt Enhancer instruction builder, reply cleaner, dedicated `special:enhancer` thread |
-| **Bridge** | `bridge/usage.mjs` | `agy usage` TSV parser and cached quota fetcher (`5h` / weekly pools) |
-| **Bridge** | `bridge/server.mjs` | Local HTTP API on `127.0.0.1:18788` (NDJSON `/chat/stream`, `/enhance`, `/usage`, `/upload`, `/media/`) |
+| **Bridge** | `bridge/usage.mjs` | `agy usage` TSV parser, cached quota fetcher, usage history & runway calculation |
+| **Bridge** | `bridge/cleanup.mjs` | Auto-cleanup pruning for `data/media/` and `data/uploads/` (age + total MB cap) |
+| **Bridge** | `bridge/server.mjs` | Local HTTP API on `127.0.0.1:18788` (NDJSON `/chat/stream`, `/enhance`, `/usage`, `/cleanup`, `/upload`, `/media/`) |
 | **Bridge** | `bridge/win_ctl.ps1` | Win32 Show/Hide/Find helper for hidden Chrome window |
-| **UI** | `ui/styles.css`, `ui/usage.css` | Theme-adaptive CSS tokens (dark/light), composer guard, turns, Enhancer & usage popover |
+| **UI** | `ui/styles.css`, `ui/usage.css`, `ui/responsive.css` | Theme-adaptive CSS tokens, composer guard, Enhancer/usage styles, corner alert & container queries |
 | **UI** | `ui/i18n.js` | Automatic RU/EN localization from system language (`navigator.languages`) |
 | **UI** | `ui/state.js` | Constants, inline SVG icons, shared state, `gwaApi`, `gwaStreamChat`, project info |
 | **UI** | `ui/markdown.js` | Safe Markdown renderer (XSS-escaped) and image lightbox |
@@ -29,8 +30,8 @@
 | **UI** | `ui/attachments.js` | File picker, `Ctrl+V` paste, drag-and-drop staging via `POST /upload` |
 | **UI** | `ui/menu.js` | Model selector popover and side-by-side reasoning submenu with hover-bridge |
 | **UI** | `ui/thread.js` | Interleaved `.gwa-turn` cards, live timer, streaming updates, retry/delete |
-| **UI** | `ui/enhancer.js` | Enhancer button action, Lexical `PASTE_COMMAND` text replacement, toast feedback |
-| **UI** | `ui/usage.js` | Native right-side 5h/weekly quota pill, color scale, pace ticks, detail popover |
+| **UI** | `ui/enhancer.js` | Enhancer button action, 15s Undo restore, Lexical `PASTE_COMMAND` replacement, toast feedback |
+| **UI** | `ui/usage.js`, `ui/usage-popover.js` | Native right-side 5h/7d quota rings, detail popover with runway/pace, corner low-quota alerts |
 | **UI** | `ui/toolbar.js` | Toolbar mounting, native control swap, placeholder guard, clean teardown |
 | **UI** | `ui/boot.js` | Key/click/observer wiring and startup sequence |
 | **Scripts** | `scripts/check.mjs`, `scripts/test.mjs` | Syntax, `< 300` lines, zero-emoji, zero-legacy-ref gate and unit tests |

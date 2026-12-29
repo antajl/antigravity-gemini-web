@@ -25,11 +25,40 @@ function gwaGetNativeKids(host) {
     : [];
 }
 
-function gwaGetSnippet(el) {
-  return String(el?.innerText || el?.textContent || "")
+function gwaNormalizeAnchorSnippet(raw) {
+  return String(raw || "")
+    .replace(/\b\d+[smhd]\s+ago\b/gi, "")
+    .replace(/\bjust now\b/gi, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
+    .trim();
+}
+
+function gwaGetSnippet(el) {
+  return gwaNormalizeAnchorSnippet(el?.innerText || el?.textContent || "").slice(0, 80);
+}
+
+function gwaFindTopInsertionRef(host, nativeKids) {
+  if (!host || !nativeKids.length) return host ? host.firstChild : null;
+  let idx = 0;
+  while (idx < nativeKids.length && /^H[1-6]$/i.test(nativeKids[idx].tagName)) {
+    idx += 1;
+  }
+  return idx < nativeKids.length ? nativeKids[idx] : null;
+}
+
+function gwaMatchAnchor(t, nativeKids) {
+  const rawSnip = gwaNormalizeAnchorSnippet(t?.afterHostSnippet || "");
+  if (rawSnip) {
+    const key = rawSnip.slice(0, 44);
+    for (let i = nativeKids.length - 1; i >= 0; i -= 1) {
+      if (gwaGetSnippet(nativeKids[i]).startsWith(key)) return nativeKids[i];
+    }
+    return null;
+  }
+  if (Number.isInteger(t?.afterHostCount) && t.afterHostCount > 0) {
+    return nativeKids[Math.min(t.afterHostCount, nativeKids.length) - 1] || null;
+  }
+  return null;
 }
 
 function gwaCaptureAnchor() {

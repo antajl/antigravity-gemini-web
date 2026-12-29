@@ -216,6 +216,8 @@
 .gwa-md h1, .gwa-md h2, .gwa-md h3, .gwa-md h4 { margin: 10px 0 5px; font-weight: 600; line-height: 1.3; }
 .gwa-md h1 { font-size: 15px; } .gwa-md h2 { font-size: 14px; } .gwa-md h3, .gwa-md h4 { font-size: 13px; }
 .gwa-md ul, .gwa-md ol { margin: 4px 0 7px; padding-left: 20px; }
+.gwa-md ul { list-style: disc; } .gwa-md ol { list-style: decimal; }
+.gwa-md li { margin: 2px 0; }
 .gwa-md code { padding: 1px 4px; border-radius: 4px; background: var(--gwa-chip-bg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
 .gwa-code-wrap { position: relative; margin: 7px 0; }
 .gwa-code-wrap pre { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--gwa-chip-border); background: var(--gwa-code-bg); overflow-x: auto; font-size: 11.5px; line-height: 1.48; }

@@ -39,6 +39,7 @@ const gwaState = {
   currentConvId: "default",
   lastRenderSig: "",
   submenuCloseTimer: null,
+  abortCtrl: null,
 };
 
 try { gwaState.active = localStorage.getItem(MODE_KEY) === "1"; } catch {}
@@ -57,11 +58,12 @@ const gwaApi = async (method, route, body) => {
   return data;
 };
 
-const gwaStreamChat = async (payload, onEvent) => {
+const gwaStreamChat = async (payload, onEvent, signal) => {
   const res = await fetch(`${API_BASE}/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    signal,
   });
   if (!res.ok || !res.body) {
     throw new Error(`HTTP ${res.status}`);

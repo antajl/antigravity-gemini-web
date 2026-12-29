@@ -89,6 +89,33 @@ test("i18n selects Russian or English from navigator.languages", () => {
   assert.equal(enCtx.gwaT("browserBtn"), "Open in browser");
 });
 
+test("anchor matching strips relative timestamps and never falls back to wrong newer index", () => {
+  const ctxCode = fs.readFileSync(path.join(ROOT, "ui", "context.js"), "utf8");
+  const ctx = vm.createContext({ THREAD_ID: "gwa-thread", location: { pathname: "/c/test" }, document: {} });
+  vm.runInContext(ctxCode, ctx);
+
+  const kids = [
+    { tagName: "H1", innerText: "Conversation Log" },
+    { tagName: "DIV", innerText: "Agent said old reply 12m ago" },
+    { tagName: "DIV", innerText: "You said newer message 2m ago" },
+  ];
+
+  // Relative timestamp drift (4m ago -> 12m ago) still matches the real anchor
+  const matched = ctx.gwaMatchAnchor(
+    { afterHostCount: 2, afterHostSnippet: "Agent said old reply 4m ago" },
+    kids
+  );
+  assert.equal(matched, kids[1]);
+
+  // Truncated/reloaded window: snippet not found MUST return null (top), NOT kids[2]
+  const missed = ctx.gwaMatchAnchor(
+    { afterHostCount: 3, afterHostSnippet: "You said scrolled out earlier message 4m ago" },
+    kids
+  );
+  assert.equal(missed, null);
+  assert.equal(ctx.gwaFindTopInsertionRef({}, kids), kids[1]);
+});
+
 test("UI bundle compiles cleanly without syntax errors", () => {
   const bundle = buildBundle();
   assert.ok(bundle.length > 5000);

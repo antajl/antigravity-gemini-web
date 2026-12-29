@@ -1,22 +1,9 @@
-const STAGE_KEYS = {
-  preparing: "stagePreparing",
-  uploading: "stageUploading",
-  waiting: "stageWaiting",
-  thinking: "stageThinking",
-  streaming: "stageStreaming",
-  renaming: "stageRenaming",
-};
+const STAGE_KEYS = { preparing: "stagePreparing", uploading: "stageUploading", waiting: "stageWaiting", thinking: "stageThinking", streaming: "stageStreaming", renaming: "stageRenaming" };
 
 function gwaFormatMetaLabel(t) {
   const sec = t.pending ? (t.liveElapsedSec || Math.max(0, Math.round((Date.now() - (t.startedAt || t.id)) / 1000))) : t.elapsedSec;
-  const sfx = gwaT("secSuffix");
-  const stageText = t.pending ? `${gwaT(STAGE_KEYS[t.stage] || "stageThinking")} ${sec}${sfx}` : (sec ? `${sec}${sfx}` : "");
-  return [
-    t.model || "Gemini",
-    t.reasoning || "",
-    stageText,
-    t.usedContext ? gwaT("contextTag") : "",
-  ].filter(Boolean).join(" · ");
+  const stageText = t.pending ? `${gwaT(STAGE_KEYS[t.stage] || "stageThinking")} ${sec}${gwaT("secSuffix")}` : (sec ? `${sec}${gwaT("secSuffix")}` : "");
+  return [t.model || "Gemini", t.reasoning || "", stageText, t.usedContext ? gwaT("contextTag") : ""].filter(Boolean).join(" · ");
 }
 
 function gwaWireCopyButtons(root) {
@@ -79,7 +66,7 @@ function gwaBuildTurnNode(t, convId) {
     stopBtn.type = "button";
     stopBtn.className = "gwa-mini-btn";
     stopBtn.textContent = gwaT("stop");
-    stopBtn.addEventListener("click", () => gwaApi("POST", "/stop").catch(() => {}));
+    stopBtn.addEventListener("click", () => { gwaApi("POST", "/stop").catch(() => {}); if (gwaState.abortCtrl) { try { gwaState.abortCtrl.abort(); } catch {} } });
     actions.appendChild(stopBtn);
   } else {
     if (t.reply) {
@@ -155,12 +142,17 @@ function gwaUpdateStreamingTurn(turnObj) {
   if (!el) return;
   const timerEl = el.querySelector(".gwa-live-timer");
   if (timerEl) timerEl.textContent = gwaFormatMetaLabel(turnObj);
+  const slot = el.querySelector(".gwa-body-slot");
+  if (!slot) return;
   if (turnObj.reply) {
-    const slot = el.querySelector(".gwa-body-slot");
-    if (slot) {
-      slot.innerHTML = `<div class="gwa-md">${gwaRenderMarkdown(turnObj.reply)}</div>`;
-      gwaWireCopyButtons(slot);
-    }
+    slot.innerHTML = `<div class="gwa-md">${gwaRenderMarkdown(turnObj.reply)}</div>`;
+    gwaWireCopyButtons(slot);
+  } else if (turnObj.pending) {
+    const sec = turnObj.liveElapsedSec || Math.max(0, Math.round((Date.now() - (turnObj.startedAt || turnObj.id)) / 1000));
+    const waitEl = slot.querySelector(".gwa-waiting");
+    const txt = `${gwaT(STAGE_KEYS[turnObj.stage] || "stageThinking")} ${sec}${gwaT("secSuffix")}`;
+    if (waitEl) waitEl.textContent = txt;
+    else slot.innerHTML = `<div class="gwa-waiting">${gwaEsc(txt)}</div>`;
   }
 }
 
@@ -176,7 +168,10 @@ function gwaRenderThread(forceScroll = false) {
 
   const turns = Array.isArray(gwaState.turnsByConv[convId]) ? gwaState.turnsByConv[convId] : [];
   const nativeKids = gwaGetNativeKids(host);
-  const sig = `${convId}|${nativeKids.length}|${turns.map((t) => `${t.id}:${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}`).join(",")}`;
+  const firstMsg = nativeKids.find((el) => !/^H[1-6]$/i.test(el.tagName)) || null;
+  const lastMsg = nativeKids.length ? nativeKids[nativeKids.length - 1] : null;
+  const winSig = `${nativeKids.length}:${firstMsg ? gwaGetSnippet(firstMsg).slice(0, 24) : ""}:${lastMsg ? gwaGetSnippet(lastMsg).slice(0, 24) : ""}`;
+  const sig = `${convId}|${winSig}|${turns.map((t) => `${t.id}:${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}`).join(",")}`;
   if (!forceScroll && sig === gwaState.lastRenderSig && host.querySelectorAll(".gwa-turn").length === turns.length) return;
   gwaState.lastRenderSig = sig;
 
@@ -184,20 +179,12 @@ function gwaRenderThread(forceScroll = false) {
   document.querySelectorAll(".gwa-turn").forEach((el) => existing.set(el.dataset.gwaTurnId, el));
   const keepIds = new Set();
   const lastAfter = new Map();
+  const topRef = gwaFindTopInsertionRef(host, nativeKids);
 
   for (const t of turns) {
     const tid = String(t.id);
     keepIds.add(tid);
-    let anchor = null;
-    const snip = String(t.afterHostSnippet || "").trim();
-    if (snip) {
-      for (let i = nativeKids.length - 1; i >= 0; i -= 1) {
-        if (gwaGetSnippet(nativeKids[i]).startsWith(snip.slice(0, 48))) { anchor = nativeKids[i]; break; }
-      }
-    }
-    if (!anchor && Number.isInteger(t.afterHostCount) && t.afterHostCount > 0) {
-      anchor = nativeKids[Math.min(t.afterHostCount, nativeKids.length) - 1] || null;
-    }
+    const anchor = gwaMatchAnchor(t, nativeKids);
     const stateSig = `${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}:${t.elapsedSec || 0}`;
     let node = existing.get(tid);
     if (!node || node.dataset.gwaSig !== stateSig) {
@@ -210,13 +197,16 @@ function gwaRenderThread(forceScroll = false) {
       const prev = lastAfter.get(anchor) || anchor;
       if (prev.nextSibling !== node) host.insertBefore(node, prev.nextSibling);
       lastAfter.set(anchor, node);
-    } else if (t.afterHostCount === 0 && host.firstChild) {
+    } else {
       const prevTop = lastAfter.get("__TOP__");
-      if (prevTop && prevTop.parentElement === host) { if (prevTop.nextSibling !== node) host.insertBefore(node, prevTop.nextSibling); }
-      else if (host.firstChild !== node) host.insertBefore(node, host.firstChild);
+      if (prevTop && prevTop.parentElement === host) {
+        if (prevTop.nextSibling !== node) host.insertBefore(node, prevTop.nextSibling);
+      } else if (topRef && topRef.parentElement === host) {
+        if (topRef.previousSibling !== node) host.insertBefore(node, topRef);
+      } else if (host.firstChild !== node) {
+        host.insertBefore(node, host.firstChild);
+      }
       lastAfter.set("__TOP__", node);
-    } else if (node.parentElement !== host) {
-      host.appendChild(node);
     }
   }
   for (const [id, el] of existing.entries()) { if (!keepIds.has(id)) el.remove(); }
@@ -240,7 +230,17 @@ async function gwaDeleteTurn(convId, turnId) {
 async function gwaLoadHistory() {
   try {
     const data = await gwaApi("GET", "/history");
-    if (data.turnsByConv) gwaState.turnsByConv = data.turnsByConv;
+    if (data.turnsByConv) {
+      const next = { ...data.turnsByConv };
+      for (const [cid, list] of Object.entries(gwaState.turnsByConv || {})) {
+        const pending = Array.isArray(list) ? list.filter((t) => t && t.pending) : [];
+        if (!pending.length) continue;
+        const base = Array.isArray(next[cid]) ? next[cid].slice() : [];
+        for (const p of pending) { if (!base.some((t) => String(t.id) === String(p.id))) base.push(p); }
+        next[cid] = base;
+      }
+      gwaState.turnsByConv = next;
+    }
     gwaState.lastRenderSig = "";
     gwaRenderThread(false);
   } catch {}
@@ -271,6 +271,7 @@ async function gwaSendTurn({ text, attachments = [], replaceTurnId = null, ancho
     gwaUpdateStreamingTurn(pendingTurn);
   }, 1000);
 
+  gwaState.abortCtrl = typeof AbortController === "function" ? new AbortController() : null;
   try {
     const finalTurn = await gwaStreamChat({
       convId, text, context, model: gwaState.selectedModel, reasoning: gwaState.selectedReasoning,
@@ -278,14 +279,15 @@ async function gwaSendTurn({ text, attachments = [], replaceTurnId = null, ancho
     }, (ev) => {
       if (ev.type === "status") { pendingTurn.stage = ev.stage || "thinking"; if (Number.isFinite(ev.elapsedSec)) pendingTurn.liveElapsedSec = ev.elapsedSec; gwaUpdateStreamingTurn(pendingTurn); }
       else if (ev.type === "delta") { pendingTurn.stage = "streaming"; pendingTurn.reply = ev.reply || ""; if (Number.isFinite(ev.elapsedSec)) pendingTurn.liveElapsedSec = ev.elapsedSec; gwaUpdateStreamingTurn(pendingTurn); }
-    });
+    }, gwaState.abortCtrl ? gwaState.abortCtrl.signal : undefined);
     const idx = gwaState.turnsByConv[convId].indexOf(pendingTurn);
     if (idx >= 0) gwaState.turnsByConv[convId][idx] = { ...finalTurn, ...resolvedAnchor };
   } catch (err) {
     pendingTurn.pending = false;
-    pendingTurn.error = err.message || String(err);
+    if (err?.name !== "AbortError") pendingTurn.error = err.message || String(err);
   } finally {
     clearInterval(ticker);
+    gwaState.abortCtrl = null;
     gwaState.busy = false;
     gwaState.lastRenderSig = "";
     gwaRenderThread(true);

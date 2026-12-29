@@ -117,7 +117,6 @@
   padding: 10px 10px 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--gwa-chip-border);
-  border-left-width: 3px;
   background: var(--gwa-popover);
   color: var(--gwa-fg);
   box-shadow: var(--gwa-shadow);
@@ -125,13 +124,13 @@
   animation: gwa-alert-in 0.2s ease;
 }
 .gwa-usage-alert.gwa-alert-warn {
-  border-left-color: #eab308;
+  border-color: color-mix(in srgb, #eab308 65%, transparent);
 }
 .gwa-usage-alert.gwa-alert-warn .gwa-alert-icon {
   color: #eab308;
 }
 .gwa-usage-alert.gwa-alert-crit {
-  border-left-color: var(--gwa-error);
+  border-color: color-mix(in srgb, var(--gwa-error) 65%, transparent);
 }
 .gwa-usage-alert.gwa-alert-crit .gwa-alert-icon {
   color: var(--gwa-error);

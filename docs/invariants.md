@@ -50,3 +50,5 @@ Last verified: 2026-12-29 against Google Antigravity desktop (Electron) and `gem
 - File uploads over CDP -> call `DOM.setFileInputFiles` directly on `input.hidden-file-input[accept*="image/*"]` / `[accept*=".txt"]`, clear stale chips first, and poll until `.gem-attachment-content.loading` disappears (`bridge/gemini-actions.mjs`).
 - Chat auto-rename -> use `Input.insertText` inside `[role="dialog"] input[type="text"]` so Angular enables the confirm button (`bridge/gemini-actions.mjs`).
 - Test isolation -> respect `GWA_DATA_DIR` env override so unit tests never touch real user `data/` (`bridge/config.mjs`, `scripts/test.mjs`).
+- Antigravity `document.documentElement.lang` is `"en"` even on Russian Windows -> detect system UI language from `navigator.languages[0] || navigator.language` (`ui/i18n.js`).
+- Antigravity leaves `--popover` unset -> drive surfaces from `--gwa-*` tokens (`:root[data-gwa-theme="dark|light"]`) synced via `body` theme classes and background luminance fallback, paired with Gemini Web accents (`#a8c7fa` dark / `#0b57d0` light) (`ui/styles.css`, `ui/toolbar.js`).

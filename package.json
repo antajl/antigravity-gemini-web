@@ -1,9 +1,28 @@
 {
-  "name": "gemini-web-addon",
-  "version": "2.0.0",
+  "name": "antigravity-gemini-web",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "description": "Standalone Gemini Web bridge and native-styled composer addon for Google Antigravity",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "os": [
+    "win32"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antajl/antigravity-gemini-web.git"
+  },
+  "homepage": "https://github.com/antajl/antigravity-gemini-web#readme",
+  "keywords": [
+    "antigravity",
+    "gemini",
+    "gemini-web",
+    "cdp",
+    "addon"
+  ],
   "scripts": {
     "check": "node scripts/check.mjs",
     "test": "node --test scripts/test.mjs",

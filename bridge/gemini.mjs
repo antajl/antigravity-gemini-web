@@ -202,7 +202,7 @@ export class GeminiSession {
       }, 20000);
 
       const started = Date.now();
-      let sawActivity = false, retriedSend = false, stableTicks = 0, lastReply = "", lastImgCount = 0, lastEmitted = "", lastStatusSec = -1;
+      let sawActivity = false, retriedSend = false, stableTicks = 0, lastReply = "", lastImgCount = 0, lastEmitted = "", lastStatusSec = -1, lastChangeAt = started;
 
       while (Date.now() - started < timeoutMs) {
         const elapsedSec = Math.max(1, Math.round((Date.now() - started) / 1000));
@@ -228,6 +228,7 @@ export class GeminiSession {
         if (cur.generating || changed) sawActivity = true;
         if (changed && cur.lastText && cur.lastText !== lastEmitted) {
           lastEmitted = cur.lastText;
+          lastChangeAt = Date.now();
           onProgress({ type: "delta", reply: cur.lastText, generating: cur.generating, elapsedSec });
         } else if (elapsedSec !== lastStatusSec) {
           lastStatusSec = elapsedSec;
@@ -248,11 +249,14 @@ export class GeminiSession {
         if (!sawActivity && Date.now() - started > 28000) throw new Error("Gemini Web не начал отвечать за 28с. Нажмите Alt+G, чтобы проверить окно Chrome.");
         if (cur.errorText && !cur.generating) throw new Error(`Gemini Web: ${cur.errorText}`);
 
-        if (changed && !cur.generating) {
-          const looksImg = /изображение готово|вот изображение|image is ready|here(?:'s| is) (?:the|your) image/i.test(cur.lastText || "");
+        const isImgProgress = /создание изображения|создаю изображение|генерирую изображение|генерация изображения|nano banana|imagen|creating image|generating image|making image/i.test(cur.lastText || "");
+        const looksImg = isImgProgress || /изображение готово|вот изображение|image is ready|here(?:'s| is) (?:the|your) image/i.test(cur.lastText || "");
+        const idleMs = Date.now() - lastChangeAt;
+        const stalledDone = !isImgProgress && changed && Boolean(cur.lastText) && cur.lastText === lastReply && idleMs >= (looksImg ? 45000 : 25000);
+        if (changed && (!cur.generating || stalledDone)) {
           if (cur.lastText === lastReply && cur.lastImgCount === lastImgCount) {
             stableTicks += 1;
-            if (stableTicks >= (lastImgCount > 0 ? 2 : looksImg ? 7 : 3)) {
+            if (stalledDone || stableTicks >= (lastImgCount > 0 ? 2 : isImgProgress ? 14 : looksImg ? 8 : 3)) {
               const savedImgs = this.saveImages(imgs);
               if (/\/app\/[a-z0-9]+/i.test(cur.url || "")) {
                 const existing = getProjectChat(projectKey);
@@ -266,8 +270,14 @@ export class GeminiSession {
               }
               return { ok: true, reply: lastReply, images: savedImgs, url: cur.url, model: appliedModel, reasoning };
             }
-          } else { lastReply = cur.lastText || ""; lastImgCount = cur.lastImgCount || 0; stableTicks = 0; }
-        } else { lastReply = cur.lastText || lastReply; lastImgCount = cur.lastImgCount || lastImgCount; stableTicks = 0; }
+          } else { lastReply = cur.lastText || ""; lastImgCount = cur.lastImgCount || 0; stableTicks = 0; lastChangeAt = Date.now(); }
+        } else {
+          if (cur.lastText && cur.lastText !== lastReply) lastChangeAt = Date.now();
+          if ((cur.lastImgCount || 0) !== lastImgCount) lastChangeAt = Date.now();
+          lastReply = cur.lastText || lastReply;
+          lastImgCount = cur.lastImgCount || lastImgCount;
+          stableTicks = 0;
+        }
       }
       if (lastReply) return { ok: true, reply: lastReply, images: [], partial: true, model: appliedModel, reasoning };
       throw new Error("Таймаут ожидания ответа от Gemini Web.");

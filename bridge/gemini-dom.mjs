@@ -32,12 +32,62 @@ export const INSPECT_EXPR = `(() => {
     'button[aria-label*="Стоп" i]',
     'button.stop-button'
   ];
-  const stopBtn = Array.from(document.querySelectorAll(stopSels.join(", "))).find(isVis) || null;
+  const stopBtn = Array.from(document.querySelectorAll(stopSels.join(", "))).find((b) => isVis(b) && !/диктовк|запис|голос|dictat|record|voice|mic/i.test(b.getAttribute("aria-label") || "")) || null;
   const extractCleanText = (el) => {
     const content = el.querySelector("message-content .markdown") || el.querySelector("message-content") || el.querySelector(".model-response-text") || el;
-    const clone = content.cloneNode(true);
-    clone.querySelectorAll('button, [role="toolbar"], [role="menu"], svg, style, script').forEach((n) => n.remove());
-    return (clone.innerText || clone.textContent || "").replace(/\\n{3,}/g, "\\n\\n").replace(/^(Ответ\\s+Gemini|Gemini\\s+said)\\s*/i, "").trim();
+    const skip = (n) => n.nodeType === 1 && n.matches('button, [role="toolbar"], [role="menu"], svg, style, script, .code-block-decoration, .copy-button');
+    const inlineMd = (n) => {
+      if (n.nodeType === 3) return n.nodeValue || "";
+      if (n.nodeType !== 1 || skip(n)) return "";
+      const tag = n.tagName.toLowerCase();
+      if (tag === "br") return "\\n";
+      if (tag === "code" && !n.closest("pre")) return "\\\`" + (n.textContent || "") + "\\\`";
+      const inner = Array.from(n.childNodes).map(inlineMd).join("");
+      if (tag === "strong" || tag === "b") return inner.trim() ? "**" + inner.trim() + "**" : "";
+      if (tag === "em" || tag === "i") return inner.trim() ? "*" + inner.trim() + "*" : "";
+      if (tag === "a" && /^https?:\\/\\//i.test(n.getAttribute("href") || "")) return "[" + (inner.trim() || n.getAttribute("href")) + "](" + n.getAttribute("href") + ")";
+      return inner;
+    };
+    const blockMd = (n, depth = 0) => {
+      if (n.nodeType === 3) return (n.nodeValue || "").trim() ? (n.nodeValue || "") : "";
+      if (n.nodeType !== 1 || skip(n)) return "";
+      const tag = n.tagName.toLowerCase();
+      if (/^h[1-6]$/.test(tag)) { const t = inlineMd(n).replace(/\\s+/g, " ").trim(); return t ? "#".repeat(Math.min(4, Number(tag[1]))) + " " + t + "\\n\\n" : ""; }
+      if (tag === "pre") {
+        const codeEl = n.querySelector("code") || n;
+        const m = String(codeEl.className || "").match(/language-([\\w-]+)/i);
+        return "\\\`\\\`\\\`" + (m ? m[1] : "") + "\\n" + (codeEl.textContent || "").replace(/\\n$/, "") + "\\n\\\`\\\`\\\`\\n\\n";
+      }
+      if (tag === "hr") return "\\n---\\n\\n";
+      if (tag === "table") {
+        const rows = Array.from(n.querySelectorAll("tr")).map((tr) => Array.from(tr.querySelectorAll("th, td")).map((c) => inlineMd(c).replace(/\\s+/g, " ").trim().replace(/\\|/g, "\\\\|"))).filter((r) => r.length);
+        if (!rows.length) return "";
+        return ["| " + rows[0].join(" | ") + " |", "| " + rows[0].map(() => "---").join(" | ") + " |", ...rows.slice(1).map((r) => "| " + r.join(" | ") + " |")].join("\\n") + "\\n\\n";
+      }
+      if (tag === "ul" || tag === "ol") {
+        const items = Array.from(n.children).filter((c) => c.tagName && c.tagName.toLowerCase() === "li");
+        const indent = "  ".repeat(depth);
+        return items.map((li, idx) => {
+          const sub = []; let headTxt = "";
+          for (const ch of li.childNodes) {
+            if (ch.nodeType === 1 && /^(ul|ol)$/i.test(ch.tagName)) sub.push(blockMd(ch, depth + 1));
+            else if (ch.nodeType === 1 && /^(p|div)$/i.test(ch.tagName)) headTxt += (headTxt ? " " : "") + inlineMd(ch).trim();
+            else headTxt += inlineMd(ch);
+          }
+          return indent + (tag === "ol" ? (idx + 1) + ". " : "- ") + headTxt.replace(/[ \\t]+/g, " ").trim() + (sub.length ? "\\n" + sub.join("").replace(/\\n+$/, "") : "");
+        }).join("\\n") + "\\n\\n";
+      }
+      if (tag === "blockquote") { const t = Array.from(n.childNodes).map((c) => blockMd(c, depth)).join("").trim(); return t ? t.split("\\n").map((l) => "> " + l).join("\\n") + "\\n\\n" : ""; }
+      if (tag === "p") { const t = inlineMd(n).replace(/[ \\t]+\\n/g, "\\n").trim(); return t ? t + "\\n\\n" : ""; }
+      if (/^(div|section|article|message-content|code-block)$/.test(tag)) {
+        const hasBlock = Array.from(n.children).some((c) => /^(p|div|h[1-6]|ul|ol|pre|table|blockquote|section|article|code-block|hr)$/i.test(c.tagName));
+        if (hasBlock) return Array.from(n.childNodes).map((c) => blockMd(c, depth)).join("");
+        const t = inlineMd(n).trim(); return t ? t + "\\n\\n" : "";
+      }
+      return inlineMd(n);
+    };
+    const md = blockMd(content, 0).replace(/\\n{3,}/g, "\\n\\n").replace(/^(Ответ\\s+Gemini|Gemini\\s+said)\\s*/i, "").trim();
+    return md || (content.innerText || "").replace(/\\n{3,}/g, "\\n\\n").trim();
   };
   let respEls = Array.from(document.querySelectorAll('section[data-test-id="model-response"], [data-testid="model-response"], model-response'));
   if (!respEls.length) respEls = Array.from(document.querySelectorAll('response-container .markdown, message-content .markdown'));
@@ -46,7 +96,7 @@ export const INSPECT_EXPR = `(() => {
   const lastImgCount = lastResp
     ? Array.from(lastResp.querySelectorAll("img")).filter((i) => i.naturalWidth >= 150 && i.naturalHeight >= 150).length
     : 0;
-  const pendingEls = Array.from(document.querySelectorAll("pending-response")).filter((el) => isVis(el) && !el.querySelector("message-content"));
+  const pendingEls = Array.from(document.querySelectorAll("pending-response")).filter((el) => isVis(el) && !el.querySelector("message-content") && !(lastResp && (lastResp.compareDocumentPosition(el) & 2)));
   const errorText = Array.from(document.querySelectorAll('[role="alert"], .error-message, snack-bar-container, simple-snack-bar'))
     .map((e) => (isVis(e) ? (e.innerText || "").trim() : ""))
     .find((t) => /something went wrong|unable to process|rate limit|что-то пошло не так|произошла ошибка|не удалось создать ответ|слишком много запросов|повторите попытку/i.test(t)) || "";

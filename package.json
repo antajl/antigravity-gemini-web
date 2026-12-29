@@ -1,0 +1,14 @@
+{
+  "name": "gemini-web-addon",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Gemini Web bridge and native-styled composer addon for Google Antigravity",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --test scripts/test.mjs",
+    "status": "node inject.mjs --status",
+    "inject": "node inject.mjs --force",
+    "remove": "node inject.mjs --remove"
+  }
+}

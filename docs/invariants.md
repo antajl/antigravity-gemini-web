@@ -1,0 +1,52 @@
+# Verified DOM Invariants & Runtime Contracts
+
+Last verified: 2026-12-29 against Google Antigravity desktop (Electron) and `gemini.google.com` (`lang="ru"`).
+
+## 1. Antigravity Renderer DOM
+
+| Element | Selector | Notes |
+| :--- | :--- | :--- |
+| Composer box | `.surface-composer` | Gets `.gwa-composer-active` and `.gwa-drag-over` |
+| Input field | `.surface-composer [contenteditable="true"], .surface-composer textarea` | Placeholder `<p>` contains `Ask anything, @ to mention, / for actions` |
+| Add Context (`+`) | `[data-testid="add-context-button"]` | Hidden when Gemini Web mode is ON; replaced by `.gwa-attach-btn` |
+| Native model picker | `[data-testid="model-selector-trigger"]` | Hidden when ON; `.gwa-agy-badge` prepended when OFF |
+| Native model icon | `[data-testid="model-selector-icon"]` | Always hidden via CSS (`display: none !important`) |
+| Native model label | `[data-testid="model-selector-trigger-label"]` | Source of `fontFamily`, `fontSize`, `fontWeight`, `lineHeight` (`10.2857px`, `400`, `28px`) |
+| Permissions trigger | `[data-testid="permissions-selector-trigger"]` | Dimmed and `pointer-events: none` in Gemini Web mode |
+| Conversation viewport | `[data-testid="autoscroll-viewport"]` | Scroll container for messages |
+| Native turn list | `div.relative.flex.flex-col.gap-y-3` | Direct children are native turns; `.gwa-turn` nodes interleave here |
+| Native turn headings | `h5` (`You said`), `h6` (`Agent said`) | Skip nodes inside `.gwa-turn` when extracting context |
+| Latest turn spacer | `div.flex.items-start` with `min-height: calc(75cqh - 50px)` | Apply `.gwa-trim-minh` when immediately followed by `.gwa-turn` |
+| Project header names | `[data-testid="project-header-name"], [data-testid="project-header-label"]` | Matched against `document.title` to resolve active project name |
+| Native user bubble | `.agy-user-bubble` | `bg-card`, `color: rgb(248, 248, 242)`, `fontSize: 12px`, `padding: 8px 12px`, `borderRadius: 20px` |
+
+## 2. Gemini Web DOM (`gemini.google.com`)
+
+| Element | Selector | Notes |
+| :--- | :--- | :--- |
+| Input textbox | `[contenteditable="true"][role="textbox"]`, `rich-textarea .ql-editor[contenteditable="true"]` | Focus before `Ctrl+A`, `Backspace`, `Input.insertText` |
+| Send button | `gem-icon-button.send-button button`, `button[aria-label*="Отправить" i]`, `button[data-test-id="send-button"]` | Synthetic `.click()` fails in hidden window; always use trusted CDP mouse events |
+| Stop button | `button[aria-label*="Остановить" i]`, `button[aria-label*="Стоп" i]`, `button[aria-label*="Stop" i]` | Required for Russian UI detection |
+| Mode menu trigger | `button[data-test-id="bard-mode-menu-button"]` | Opens model list (`Авто`, `Helium`, `Neon`, `Carbon`) |
+| Reasoning submenu trigger | Menu item matching `/уровень рассуждений|reasoning|thinking level/i` | Hover to open submenu (`Низкий`, `Средний`, `Высокий`); absent in `Авто` mode |
+| File input (docs/all) | `input.hidden-file-input[accept*=".txt"]` | Set via CDP `DOM.setFileInputFiles` |
+| File input (media) | `input.hidden-file-input[accept*="image/*"]` | Set via CDP `DOM.setFileInputFiles` |
+| Attachment chip | `gem-attachment`, `uploader-file-preview` | Loading state: `.gem-attachment-content.loading` |
+| Clear attachment button | `gem-icon-button.gem-attachment-close-button button`, `button[aria-label^="close " i]` | Clear stale chips before uploading/sending |
+| Chat actions button | `button[aria-label*="меню действий с чатом" i]` | Top bar button to open chat actions menu |
+| Rename menu item | `[data-test-id="rename-button"]` | Opens rename dialog |
+| Rename dialog input | `[role="dialog"] input[type="text"], mat-dialog-container input[type="text"]` | `aria-label="Изменить название чата"` |
+| Rename confirm button | `[role="dialog"] button` matching `/^(изменить|переименовать|сохранить|rename|save)$/i` | Disabled until value changes |
+| Response content | `message-content .markdown`, `message-content`, `.model-response-text` | Strip leading `Ответ Gemini` / `Gemini said` |
+| Generated image | `model-response img` (`complete && naturalWidth >= 150 && naturalHeight >= 150`) | `fetch(blob:...)` blocked by CSP; extract via offscreen `<canvas>` `toDataURL('image/jpeg', 0.92)` |
+
+## 3. Session Learnings & Guardrails
+
+- Hidden Chrome `fetch(blob:...)` fails under CSP -> always extract generated images via offscreen `<canvas>` `drawImage` + `toDataURL('image/jpeg', 0.92)` (`bridge/gemini-dom.mjs`).
+- Gemini Web `<gem-icon-button class="send-button">` ignores synthetic `.click()` in an unfocused hidden window -> send trusted CDP `Input.dispatchMouseEvent` with `Emulation.setFocusEmulationEnabled` (`bridge/gemini.mjs`).
+- Latest native Antigravity turn has `min-height: calc(75cqh - 50px)` -> toggle `.gwa-trim-minh` on any native turn immediately followed by `.gwa-turn` (`ui/thread.js`, `ui/styles.css`).
+- Native model selector's immediate parent is `display: block` -> walk up to the nearest `display: flex; flex-direction: row` ancestor before inserting toolbar controls (`ui/toolbar.js`).
+- Immediate parent of `[data-testid="voice-start-button"]` is a solid white `<span>` pill -> never mount addon buttons inside it.
+- File uploads over CDP -> call `DOM.setFileInputFiles` directly on `input.hidden-file-input[accept*="image/*"]` / `[accept*=".txt"]`, clear stale chips first, and poll until `.gem-attachment-content.loading` disappears (`bridge/gemini-actions.mjs`).
+- Chat auto-rename -> use `Input.insertText` inside `[role="dialog"] input[type="text"]` so Angular enables the confirm button (`bridge/gemini-actions.mjs`).
+- Test isolation -> respect `GWA_DATA_DIR` env override so unit tests never touch real user `data/` (`bridge/config.mjs`, `scripts/test.mjs`).

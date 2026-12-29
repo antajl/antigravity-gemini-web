@@ -36,11 +36,31 @@ function gwaClearInput(inp) {
   if (inp.tagName === "TEXTAREA") {
     inp.value = "";
     inp.dispatchEvent(new Event("input", { bubbles: true }));
-  } else {
-    inp.focus();
+    return;
+  }
+  inp.focus();
+  const ed = inp.__lexicalEditor;
+  if (ed && ed._commands && typeof ed.dispatchCommand === "function") {
+    const keys = Array.from(ed._commands.keys());
+    const selAll = keys.find((k) => k && k.type === "SELECT_ALL_COMMAND");
+    const remTxt = keys.find((k) => k && k.type === "REMOVE_TEXT_COMMAND");
+    if (selAll && remTxt) {
+      ed.dispatchCommand(selAll, new KeyboardEvent("keydown", { key: "a", ctrlKey: true, cancelable: true }));
+      ed.dispatchCommand(remTxt, new InputEvent("beforeinput", { inputType: "deleteContentBackward", cancelable: true }));
+      return;
+    }
+  }
+  const sel = window.getSelection();
+  if (sel) {
+    sel.removeAllRanges();
+    const rg = document.createRange();
+    rg.selectNodeContents(inp);
+    sel.addRange(rg);
+  }
+  inp.dispatchEvent(new InputEvent("beforeinput", { inputType: "deleteContentBackward", bubbles: true, cancelable: true }));
+  if ((inp.innerText || "").trim()) {
     document.execCommand("selectAll", false, null);
     document.execCommand("delete", false, null);
-    if ((inp.innerText || "").trim()) inp.innerHTML = "";
     inp.dispatchEvent(new InputEvent("input", { bubbles: true }));
   }
 }

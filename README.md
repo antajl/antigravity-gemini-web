@@ -80,6 +80,8 @@ Optional flags:
 | **NDJSON streaming** | Stable | Live status (`preparing`, `uploading`, `thinking`, `streaming`, `renaming`), elapsed-second timer, and incremental Markdown rendering |
 | **Files & screenshots** | Stable | Attach via `+`, `Ctrl+V` clipboard paste, or drag-and-drop (`POST /upload` + `DOM.setFileInputFiles`) |
 | **Generated images** | Stable | Extracts images via offscreen `<canvas>` (bypasses `blob:` CSP), saves to `data/media/`, and displays inline with lightbox zoom |
+| **Prompt Enhancer** | Stable | One-click `Enhancer` button rewrites your draft prompt using recent context and project name in a dedicated `special:enhancer` Gemini Web thread (`POST /enhance`), replacing Lexical input natively via `PASTE_COMMAND` |
+| **5h / 7d Quota Rings** | Stable | Native borderless circular SVG quota rings (`5h` / `7d`) on the right side of the composer footer powered by `agy.exe usage` (`GET /usage`, 30s cache) with a detailed popover showing both pools, reset timers, and pace ticks |
 | **Bidirectional context** | Stable | Sends recent Antigravity turns to Gemini Web (`Context` toggle) and syncs Gemini Web turns back via `context-hook.mjs` |
 | **Turn actions** | Stable | `Stop` while generating, plus `Copy`, `Retry` (in-place retry), and `Delete` |
 | **Composer mode guard** | Stable | Hides native model selector and `+` button, highlights the composer border, and swaps the placeholder when Gemini Web mode is on |
@@ -111,7 +113,7 @@ bridge/       Local HTTP API, CDP transport, DOM expressions, Chrome session man
 ui/           Modular composer UI (state, markdown, context, attachments, menu, thread, toolbar, boot)
 ui/icons/     Local brand SVG icons (no external requests at runtime)
 scripts/      Quality gate (check.mjs) and offline unit tests (test.mjs)
-docs/         Verified DOM invariants and runtime contracts
+docs/         Verified DOM invariants and interactive mini HTML presentation (presentation.html)
 .agents/      Project-local agent skills (cdp-ui-verify, secret-leak-scanner, gemini-dom-maintenance)
 inject.mjs    Compiles ui/* and injects into Antigravity over CDP
 context-hook.mjs  PreInvocation hook syncing Gemini Web turns back into Antigravity

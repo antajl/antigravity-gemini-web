@@ -6,7 +6,8 @@
 
 | Layer | Path | Responsibility |
 | :--- | :--- | :--- |
-| **Root** | `package.json`, `.gitignore` | Scripts (`check`, `test`, `status`, `inject`, `remove`) and git exclusions |
+| **Root** | `package.json`, `.gitignore`, `README.md`, `README.ru.md`, `LICENSE` | Metadata, exclusions, bilingual docs, MIT license |
+| **Root** | `install.ps1`, `uninstall.ps1` | One-command Windows installer and clean uninstaller |
 | **Root** | `inject.mjs` | Bundles `ui/*` + SVG icons into a single IIFE and injects via Antigravity CDP |
 | **Root** | `context-hook.mjs` | `PreInvocation` hook injecting recent Gemini Web turns into Antigravity |
 | **Root** | `launch-app.vbs`, `start-silent.vbs`, `start.bat` | Windowless Windows launchers (`bridge/server.mjs` + `inject.mjs --watch`) |

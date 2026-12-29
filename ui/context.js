@@ -1,0 +1,83 @@
+function gwaGetConvId() {
+  const m = location.pathname.match(/\/c\/([a-f0-9-]{8,64})/i);
+  return m ? m[1] : "default";
+}
+
+function gwaFindHostContainer(vp) {
+  if (!vp) return null;
+  const headings = Array.from(vp.querySelectorAll("h5, h6")).filter(
+    (h) => !h.closest(".gwa-turn") && /^(you said|agent said)$/i.test((h.textContent || "").trim())
+  );
+  if (headings.length >= 2) {
+    let a = headings[0];
+    const b = headings[headings.length - 1];
+    while (a && a !== vp && !a.contains(b)) a = a.parentElement;
+    if (a && a !== vp) return a;
+  }
+  const candidate = vp.querySelector("div.relative.flex.flex-col.gap-y-3");
+  if (candidate) return candidate;
+  return vp.firstElementChild || vp;
+}
+
+function gwaGetNativeKids(host) {
+  return host
+    ? Array.from(host.children).filter((el) => !el.classList?.contains("gwa-turn") && el.id !== THREAD_ID)
+    : [];
+}
+
+function gwaGetSnippet(el) {
+  return String(el?.innerText || el?.textContent || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+function gwaCaptureAnchor() {
+  const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+  const host = gwaFindHostContainer(vp);
+  const kids = gwaGetNativeKids(host);
+  const last = kids.length ? kids[kids.length - 1] : null;
+  return {
+    afterHostCount: kids.length,
+    afterHostSnippet: last ? gwaGetSnippet(last) : "",
+  };
+}
+
+function gwaExtractRecentContext(maxTurns = 8, maxChars = 4200) {
+  const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+  if (!vp) return "";
+
+  const entries = [];
+  const headings = Array.from(vp.querySelectorAll("h5, h6"));
+  for (const h of headings) {
+    if (h.closest(".gwa-turn, #gwa-thread")) continue;
+    const label = (h.textContent || "").trim().toLowerCase();
+    const isUser = label === "you said";
+    const isAgent = label === "agent said";
+    if (!isUser && !isAgent) continue;
+    const container = h.parentElement;
+    if (!container) continue;
+
+    const clone = container.cloneNode(true);
+    clone.querySelectorAll("h5, h6, button, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, #gwa-thread, svg").forEach((el) => el.remove());
+    let text = (clone.innerText || clone.textContent || "")
+      .replace(/\s+\d+[smhd]\s+ago\s*$/i, "")
+      .replace(/\bjust now\s*$/i, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (!text) continue;
+    if (text.length > 900) text = text.slice(0, 900) + "...";
+    entries.push({ role: isUser ? "Пользователь" : "Ассистент (Antigravity)", text });
+  }
+
+  const recent = entries.slice(-maxTurns);
+  const lines = [];
+  let total = 0;
+  for (let i = recent.length - 1; i >= 0; i -= 1) {
+    const chunk = `[${recent[i].role}]: ${recent[i].text}`;
+    if (total + chunk.length > maxChars && lines.length > 0) break;
+    lines.unshift(chunk);
+    total += chunk.length;
+  }
+  return lines.join("\n\n");
+}

@@ -1,0 +1,292 @@
+const STAGE_LABELS = {
+  preparing: "подготовка…",
+  uploading: "загружает файлы…",
+  waiting: "ждёт ответа…",
+  thinking: "думает…",
+  streaming: "печатает…",
+  renaming: "переименовывает чат…",
+};
+
+function gwaFormatMetaLabel(t) {
+  const sec = t.pending ? (t.liveElapsedSec || Math.max(0, Math.round((Date.now() - (t.startedAt || t.id)) / 1000))) : t.elapsedSec;
+  const stageText = t.pending ? `${STAGE_LABELS[t.stage] || "думает…"} ${sec}с` : (sec ? `${sec}с` : "");
+  return [
+    t.model || "Gemini",
+    t.reasoning || "",
+    stageText,
+    t.usedContext ? "контекст" : "",
+  ].filter(Boolean).join(" · ");
+}
+
+function gwaWireCopyButtons(root) {
+  root.querySelectorAll(".gwa-copy-code").forEach((b) => {
+    b.addEventListener("click", () => {
+      const code = b.parentElement?.querySelector("code")?.innerText || "";
+      navigator.clipboard?.writeText(code).catch(() => {});
+      b.textContent = "Скопировано";
+      setTimeout(() => { b.textContent = "Копировать"; }, 1200);
+    });
+  });
+}
+
+function gwaBuildTurnNode(t, convId) {
+  const wrap = document.createElement("div");
+  wrap.className = "gwa-turn" + (t.error ? " gwa-has-error" : "") + (t.pending ? " gwa-is-pending" : "");
+  wrap.dataset.gwaTurnId = String(t.id);
+
+  const userWrap = document.createElement("div");
+  userWrap.className = "gwa-user-wrap";
+  if (Array.isArray(t.attachments) && t.attachments.length) {
+    const filesRow = document.createElement("div");
+    filesRow.className = "gwa-user-files";
+    for (const att of t.attachments) {
+      if (att.isImage && att.previewUrl) {
+        const img = document.createElement("img");
+        img.className = "gwa-user-thumb";
+        img.src = att.previewUrl;
+        img.alt = att.name || "";
+        img.addEventListener("click", () => gwaOpenLightbox(att.previewUrl));
+        filesRow.appendChild(img);
+      } else {
+        const chip = document.createElement("div");
+        chip.className = "gwa-attach-chip";
+        chip.innerHTML = `${FILE_SVG}<span class="gwa-attach-name">${gwaEsc(att.name || "file")}</span>`;
+        filesRow.appendChild(chip);
+      }
+    }
+    userWrap.appendChild(filesRow);
+  }
+  if (t.user) {
+    const ub = document.createElement("div");
+    ub.className = "gwa-user-bubble";
+    ub.textContent = t.user;
+    userWrap.appendChild(ub);
+  }
+  wrap.appendChild(userWrap);
+
+  const card = document.createElement("div");
+  card.className = "gwa-reply-card";
+
+  const meta = document.createElement("div");
+  meta.className = "gwa-reply-meta";
+  meta.innerHTML = `<span class="gwa-reply-meta-left">${GEMINI_SVG}<span class="gwa-live-timer">${gwaEsc(gwaFormatMetaLabel(t))}</span></span>`;
+
+  const actions = document.createElement("span");
+  actions.className = "gwa-reply-actions";
+  if (t.pending) {
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "gwa-mini-btn";
+    stopBtn.textContent = "Стоп";
+    stopBtn.addEventListener("click", () => gwaApi("POST", "/stop").catch(() => {}));
+    actions.appendChild(stopBtn);
+  } else {
+    if (t.reply) {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "gwa-mini-btn";
+      copyBtn.innerHTML = `${COPY_SVG}<span>Копировать</span>`;
+      copyBtn.addEventListener("click", () => navigator.clipboard?.writeText(t.reply).catch(() => {}));
+      actions.appendChild(copyBtn);
+    }
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "gwa-mini-btn";
+    retryBtn.innerHTML = `${RETRY_SVG}<span>Повторить</span>`;
+    retryBtn.addEventListener("click", () => gwaSendTurn({
+      text: t.user || "",
+      attachments: Array.isArray(t.attachments) ? t.attachments : [],
+      replaceTurnId: t.id,
+      anchor: { afterHostCount: t.afterHostCount, afterHostSnippet: t.afterHostSnippet },
+    }));
+    actions.appendChild(retryBtn);
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "gwa-mini-btn gwa-danger";
+    delBtn.innerHTML = `${TRASH_SVG}<span>Удалить</span>`;
+    delBtn.addEventListener("click", () => gwaDeleteTurn(convId, t.id));
+    actions.appendChild(delBtn);
+  }
+  meta.appendChild(actions);
+  card.appendChild(meta);
+
+  const body = document.createElement("div");
+  body.className = "gwa-body-slot";
+  if (t.error) {
+    const err = document.createElement("div");
+    err.className = "gwa-error";
+    err.textContent = t.error;
+    body.appendChild(err);
+  } else if (t.pending && !t.reply) {
+    const wait = document.createElement("div");
+    wait.className = "gwa-waiting";
+    wait.textContent = "Ожидание ответа Gemini Web…";
+    body.appendChild(wait);
+  } else if (t.reply) {
+    const md = document.createElement("div");
+    md.className = "gwa-md";
+    md.innerHTML = gwaRenderMarkdown(t.reply);
+    gwaWireCopyButtons(md);
+    body.appendChild(md);
+  }
+  card.appendChild(body);
+
+  if (Array.isArray(t.images) && t.images.length) {
+    const grid = document.createElement("div");
+    grid.className = "gwa-images";
+    for (const im of t.images) {
+      const img = document.createElement("img");
+      img.className = "gwa-img";
+      img.src = im.url;
+      img.alt = im.alt || "Gemini Image";
+      img.addEventListener("click", () => gwaOpenLightbox(im.url));
+      grid.appendChild(img);
+    }
+    card.appendChild(grid);
+  }
+  wrap.appendChild(card);
+  return wrap;
+}
+
+function gwaUpdateStreamingTurn(turnObj) {
+  const el = document.querySelector(`.gwa-turn[data-gwa-turn-id="${CSS.escape(String(turnObj.id))}"]`);
+  if (!el) return;
+  const timerEl = el.querySelector(".gwa-live-timer");
+  if (timerEl) timerEl.textContent = gwaFormatMetaLabel(turnObj);
+  if (turnObj.reply) {
+    const slot = el.querySelector(".gwa-body-slot");
+    if (slot) {
+      slot.innerHTML = `<div class="gwa-md">${gwaRenderMarkdown(turnObj.reply)}</div>`;
+      gwaWireCopyButtons(slot);
+    }
+  }
+}
+
+function gwaRenderThread(forceScroll = false) {
+  const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+  if (!vp) return;
+  const convId = gwaGetConvId();
+  gwaState.currentConvId = convId;
+  const host = gwaFindHostContainer(vp);
+  if (!host) return;
+  const oldThread = document.getElementById(THREAD_ID);
+  if (oldThread) oldThread.remove();
+
+  const turns = Array.isArray(gwaState.turnsByConv[convId]) ? gwaState.turnsByConv[convId] : [];
+  const nativeKids = gwaGetNativeKids(host);
+  const sig = `${convId}|${nativeKids.length}|${turns.map((t) => `${t.id}:${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}`).join(",")}`;
+  if (!forceScroll && sig === gwaState.lastRenderSig && host.querySelectorAll(".gwa-turn").length === turns.length) return;
+  gwaState.lastRenderSig = sig;
+
+  const existing = new Map();
+  document.querySelectorAll(".gwa-turn").forEach((el) => existing.set(el.dataset.gwaTurnId, el));
+  const keepIds = new Set();
+  const lastAfter = new Map();
+
+  for (const t of turns) {
+    const tid = String(t.id);
+    keepIds.add(tid);
+    let anchor = null;
+    const snip = String(t.afterHostSnippet || "").trim();
+    if (snip) {
+      for (let i = nativeKids.length - 1; i >= 0; i -= 1) {
+        if (gwaGetSnippet(nativeKids[i]).startsWith(snip.slice(0, 48))) { anchor = nativeKids[i]; break; }
+      }
+    }
+    if (!anchor && Number.isInteger(t.afterHostCount) && t.afterHostCount > 0) {
+      anchor = nativeKids[Math.min(t.afterHostCount, nativeKids.length) - 1] || null;
+    }
+    const stateSig = `${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}:${t.elapsedSec || 0}`;
+    let node = existing.get(tid);
+    if (!node || node.dataset.gwaSig !== stateSig) {
+      const fresh = gwaBuildTurnNode(t, convId);
+      fresh.dataset.gwaSig = stateSig;
+      if (node) node.remove();
+      node = fresh;
+    }
+    if (anchor && anchor.parentElement === host) {
+      const prev = lastAfter.get(anchor) || anchor;
+      if (prev.nextSibling !== node) host.insertBefore(node, prev.nextSibling);
+      lastAfter.set(anchor, node);
+    } else if (t.afterHostCount === 0 && host.firstChild) {
+      const prevTop = lastAfter.get("__TOP__");
+      if (prevTop && prevTop.parentElement === host) { if (prevTop.nextSibling !== node) host.insertBefore(node, prevTop.nextSibling); }
+      else if (host.firstChild !== node) host.insertBefore(node, host.firstChild);
+      lastAfter.set("__TOP__", node);
+    } else if (node.parentElement !== host) {
+      host.appendChild(node);
+    }
+  }
+  for (const [id, el] of existing.entries()) { if (!keepIds.has(id)) el.remove(); }
+  nativeKids.forEach((el) => {
+    const hasFollowingGwa = Boolean(el.nextElementSibling && el.nextElementSibling.classList?.contains("gwa-turn"));
+    el.classList.toggle("gwa-trim-minh", hasFollowingGwa);
+  });
+  if (forceScroll) vp.scrollTop = vp.scrollHeight;
+}
+
+async function gwaDeleteTurn(convId, turnId) {
+  const list = gwaState.turnsByConv[convId];
+  if (Array.isArray(list)) {
+    gwaState.turnsByConv[convId] = list.filter((t) => String(t.id) !== String(turnId));
+    gwaState.lastRenderSig = "";
+    gwaRenderThread(false);
+  }
+  await gwaApi("DELETE", `/history/turn?convId=${encodeURIComponent(convId)}&turnId=${encodeURIComponent(turnId)}`).catch(() => {});
+}
+
+async function gwaLoadHistory() {
+  try {
+    const data = await gwaApi("GET", "/history");
+    if (data.turnsByConv) gwaState.turnsByConv = data.turnsByConv;
+    gwaState.lastRenderSig = "";
+    gwaRenderThread(false);
+  } catch {}
+}
+
+async function gwaSendTurn({ text, attachments = [], replaceTurnId = null, anchor = null }) {
+  if (gwaState.busy) return;
+  const convId = gwaGetConvId();
+  const resolvedAnchor = anchor || gwaCaptureAnchor();
+  const context = gwaState.includeCtx ? gwaExtractRecentContext() : "";
+  const { projectId, projectName } = gwaGetProjectInfo();
+  if (!Array.isArray(gwaState.turnsByConv[convId])) gwaState.turnsByConv[convId] = [];
+
+  const pendingTurn = {
+    id: replaceTurnId || Date.now(), startedAt: Date.now(), user: text, reply: "", images: [], attachments,
+    model: gwaState.selectedModel, reasoning: gwaState.selectedReasoning, usedContext: Boolean(context),
+    pending: true, stage: "preparing", liveElapsedSec: 0, ...resolvedAnchor,
+  };
+  const existingIdx = replaceTurnId ? gwaState.turnsByConv[convId].findIndex((t) => String(t.id) === String(replaceTurnId)) : -1;
+  if (existingIdx >= 0) gwaState.turnsByConv[convId][existingIdx] = pendingTurn;
+  else gwaState.turnsByConv[convId].push(pendingTurn);
+  gwaState.busy = true;
+  gwaState.lastRenderSig = "";
+  gwaRenderThread(true);
+
+  const ticker = setInterval(() => {
+    pendingTurn.liveElapsedSec = Math.max(0, Math.round((Date.now() - pendingTurn.startedAt) / 1000));
+    gwaUpdateStreamingTurn(pendingTurn);
+  }, 1000);
+
+  try {
+    const finalTurn = await gwaStreamChat({
+      convId, text, context, model: gwaState.selectedModel, reasoning: gwaState.selectedReasoning,
+      attachments, projectId, projectName, replaceTurnId, ...resolvedAnchor,
+    }, (ev) => {
+      if (ev.type === "status") { pendingTurn.stage = ev.stage || "thinking"; if (Number.isFinite(ev.elapsedSec)) pendingTurn.liveElapsedSec = ev.elapsedSec; gwaUpdateStreamingTurn(pendingTurn); }
+      else if (ev.type === "delta") { pendingTurn.stage = "streaming"; pendingTurn.reply = ev.reply || ""; if (Number.isFinite(ev.elapsedSec)) pendingTurn.liveElapsedSec = ev.elapsedSec; gwaUpdateStreamingTurn(pendingTurn); }
+    });
+    const idx = gwaState.turnsByConv[convId].indexOf(pendingTurn);
+    if (idx >= 0) gwaState.turnsByConv[convId][idx] = { ...finalTurn, ...resolvedAnchor };
+  } catch (err) {
+    pendingTurn.pending = false;
+    pendingTurn.error = err.message || String(err);
+  } finally {
+    clearInterval(ticker);
+    gwaState.busy = false;
+    gwaState.lastRenderSig = "";
+    gwaRenderThread(true);
+  }
+}

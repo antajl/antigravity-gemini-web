@@ -37,7 +37,7 @@ A standalone, zero-dependency addon that adds a native-styled **Gemini web** mod
 | **Node.js** | **22.0.0 or newer** (for global `WebSocket` and `fetch`) |
 | **Host App** | Google Antigravity desktop app (`%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe`) |
 | **Browser** | Google Chrome (or Edge / Brave; override with `GWA_CHROME_PATH`) |
-| **UI Language** | Addon buttons are currently in Russian; `gemini.google.com` selectors support both **Russian and English** |
+| **UI Language** | Automatically follows system language (**English** and **Russian**); `gemini.google.com` selectors support both RU and EN |
 
 ## Quick Start
 
@@ -83,8 +83,9 @@ Optional flags:
 | **Bidirectional context** | Stable | Sends recent Antigravity turns to Gemini Web (`Контекст` toggle) and syncs Gemini Web turns back via `context-hook.mjs` |
 | **Turn actions** | Stable | `Стоп` while generating, plus `Копировать`, `Повторить` (in-place retry), and `Удалить` |
 | **Composer mode guard** | Stable | Hides native model selector and `+` button, highlights the composer border, and swaps the placeholder when Gemini Web mode is on |
+| **Adaptive theme** | Stable | Automatically follows Antigravity dark/light theme using Gemini Web palette tokens (`#a8c7fa` dark / `#0b57d0` light) and host CSS variables |
+| **Auto language (EN/RU)** | Stable | Detects system locale via `navigator.languages` and switches every label, tooltip, and status message |
 | **Media auto-cleanup** | Planned | Automatic pruning for older files in `data/media/` |
-| **English UI labels** | Planned | Currently UI buttons use Russian labels while backend selectors support RU and EN |
 
 ## How It Works
 

@@ -19,7 +19,8 @@
 | **Bridge** | `bridge/gemini.mjs` | `GeminiSession` orchestration, streaming poll loop, `<canvas>` image capture |
 | **Bridge** | `bridge/server.mjs` | Local HTTP API on `127.0.0.1:18788` (NDJSON `/chat/stream`, `/upload`, `/media/`) |
 | **Bridge** | `bridge/win_ctl.ps1` | Win32 Show/Hide/Find helper for hidden Chrome window |
-| **UI** | `ui/styles.css` | Native Antigravity styling, composer guard, attachment chips, interleaved turns |
+| **UI** | `ui/styles.css` | Theme-adaptive CSS tokens (dark/light from Gemini + host vars), composer guard, turns |
+| **UI** | `ui/i18n.js` | Automatic RU/EN localization from system language (`navigator.languages`) |
 | **UI** | `ui/state.js` | Constants, inline SVG icons, shared state, `gwaApi`, `gwaStreamChat`, project info |
 | **UI** | `ui/markdown.js` | Safe Markdown renderer (XSS-escaped) and image lightbox |
 | **UI** | `ui/context.js` | Host conversation ID, native turn anchors, recent context extraction |

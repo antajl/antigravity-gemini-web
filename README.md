@@ -25,17 +25,17 @@ A standalone, zero-dependency addon that adds a native-styled **Gemini web** mod
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/composer-gemini.png" alt="Composer in Gemini Web mode with Enhancer, Context, and Browser controls" width="680" />
+  <img src="docs/screenshots/en/composer-gemini.png" alt="Composer in Gemini Web mode with Enhancer, Context, and Browser controls" width="680" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/quota-popover.png" alt="5h and 7d quota popover with weekly-first order, burn bars, and weekday/time labels" width="360" />
+  <img src="docs/screenshots/en/quota-popover.png" alt="5h and 7d quota popover with weekly-first order, burn bars, and weekday/time labels" width="360" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/alert-warn.png" alt="Low quota warning corner alert" width="320" />
+  <img src="docs/screenshots/en/alert-warn.png" alt="Low quota warning corner alert" width="320" />
   &nbsp;
-  <img src="docs/screenshots/alert-crit.png" alt="Critical quota corner alert" width="320" />
+  <img src="docs/screenshots/en/alert-crit.png" alt="Critical quota corner alert" width="320" />
 </p>
 
 ## Why This Exists

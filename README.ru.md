@@ -22,6 +22,22 @@
 
 > **Оговорка:** это неофициальный инструмент. Он управляет только твоим локальным браузером на `127.0.0.1`, ничего не отправляет на сторонние серверы и не меняет `app.asar`.
 
+## Скриншоты
+
+<p align="center">
+  <img src="docs/screenshots/composer-gemini.png" alt="Композер в режиме Gemini Web с кнопками Enhancer, Контекст и Открыть в браузере" width="680" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/quota-popover.png" alt="Поповер лимитов 5ч и 7д с недельным лимитом сверху, столбиками расхода и подписями дней и времени" width="360" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/alert-warn.png" alt="Угловое предупреждение о низком лимите" width="320" />
+  &nbsp;
+  <img src="docs/screenshots/alert-crit.png" alt="Критическое угловое уведомление о лимите" width="320" />
+</p>
+
 ## Зачем так сделано
 
 - Без зависимостей: только встроенные модули Node.js (`http`, `fs`, `path`, глобальные `WebSocket` и `fetch`). Каждый файл исходников короче 300 строк.

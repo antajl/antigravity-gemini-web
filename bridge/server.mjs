@@ -101,6 +101,7 @@ async function handleChatCommon(body, onProgress) {
   const turn = {
     id: body.replaceTurnId ? Number(body.replaceTurnId) || startedAt : startedAt,
     user: text,
+    ...(body.displayUser ? { displayUser: String(body.displayUser).trim() } : {}),
     reply: result.reply || "",
     images: Array.isArray(result.images) ? result.images : [],
     attachments: publicAttachments(attachments),
@@ -139,13 +140,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && route === "/enhance") {
       const body = await readBody(req);
-      const saved = loadState();
       const result = await enhancePrompt(session, {
         text: body.text || "",
         context: body.context || "",
         projectName: body.projectName || "",
-        model: String(body.model || saved.selectedModel || "").trim(),
-        reasoning: String(body.reasoning || saved.selectedReasoning || "").trim(),
+        model: String(body.model || "").trim(),
+        reasoning: String(body.reasoning || "").trim(),
       });
       return sendJson(res, 200, { ok: true, ...result });
     }

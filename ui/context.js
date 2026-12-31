@@ -151,7 +151,7 @@ function gwaExtractRecentContext(maxTurns = 8, maxChars = 4200) {
         btn.remove();
       }
     });
-    clone.querySelectorAll("h5, h6, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, #gwa-thread, svg").forEach((el) => el.remove());
+    clone.querySelectorAll("h5, h6, style, script, noscript, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, #gwa-thread, svg").forEach((el) => el.remove());
     clone.querySelectorAll("span, time").forEach((el) => {
       if (el.children.length === 0 && /^(\d+[smhd]\s+ago|just now)$/i.test((el.textContent || "").trim())) {
         el.remove();

@@ -14,7 +14,7 @@ function gwaExtractAgentReplyText(container, maxChars = 3500) {
   });
   clone
     .querySelectorAll(
-      "h5, h6, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, .gwa-check-row, #gwa-thread, svg"
+      "h5, h6, style, script, noscript, [data-testid='worked-for-collapsible'], [data-testid='step-plan'], .gwa-turn, .gwa-check-row, #gwa-thread, svg"
     )
     .forEach((el) => el.remove());
   clone.querySelectorAll("span, time").forEach((el) => {
@@ -85,7 +85,7 @@ function gwaMountCheckButtons() {
       const prompt = gwaBuildSecondOpinionPrompt(freshText);
       if (!prompt) return;
       const anchor = gwaCaptureAnchorForEl(container, vp);
-      gwaSendTurn({ text: prompt, anchor });
+      gwaSendTurn({ text: prompt, displayUser: gwaT("checkPromptPrefix"), anchor });
     });
 
     row.appendChild(btn);

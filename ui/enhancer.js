@@ -204,7 +204,7 @@ async function gwaRunEnhancer(btn) {
   }
 
   gwaClearEnhancerUndo();
-  const context = gwaExtractRecentContext(6, 3600);
+  const context = gwaExtractRecentContext(4, 2000);
   const { projectName } = gwaGetProjectInfo();
   const ctrl = new AbortController();
   gwaState.enhancing = true;
@@ -219,8 +219,6 @@ async function gwaRunEnhancer(btn) {
         text: draft,
         context,
         projectName,
-        model: gwaState.selectedModel || "",
-        reasoning: gwaState.selectedReasoning || "",
       }),
       signal: ctrl.signal,
     });

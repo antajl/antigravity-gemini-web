@@ -41,9 +41,9 @@ function gwaBuildTurnNode(t, convId) {
     }
     userWrap.appendChild(filesRow);
   }
-  if (t.user) {
+  if (t.displayUser || t.user) {
     const ub = document.createElement("div");
-    ub.className = "gwa-user-bubble"; ub.textContent = t.user;
+    ub.className = "gwa-user-bubble"; ub.textContent = t.displayUser || t.user;
     userWrap.appendChild(ub);
   }
   wrap.appendChild(userWrap);
@@ -79,7 +79,7 @@ function gwaBuildTurnNode(t, convId) {
       actions.appendChild(fwdBtn);
     }
     actions.appendChild(mkBtn("gwa-mini-btn", `${RETRY_SVG}<span>${gwaEsc(gwaT("retry"))}</span>`, () => gwaSendTurn({
-      text: t.user || "", attachments: Array.isArray(t.attachments) ? t.attachments : [],
+      text: t.user || "", displayUser: t.displayUser || "", attachments: Array.isArray(t.attachments) ? t.attachments : [],
       replaceTurnId: t.id, anchor: { afterHostCount: t.afterHostCount, afterHostSnippet: t.afterHostSnippet },
     })));
     actions.appendChild(mkBtn("gwa-mini-btn gwa-danger", `${TRASH_SVG}<span>${gwaEsc(gwaT("delete"))}</span>`, () => gwaDeleteTurn(convId, t.id)));
@@ -246,7 +246,7 @@ async function gwaLoadHistory() {
   } catch {}
 }
 
-async function gwaSendTurn({ text, attachments = [], replaceTurnId = null, anchor = null }) {
+async function gwaSendTurn({ text, displayUser = "", attachments = [], replaceTurnId = null, anchor = null }) {
   if (gwaState.busy) return;
   const convId = gwaGetConvId();
   const resolvedAnchor = anchor || gwaCaptureAnchor();
@@ -255,7 +255,7 @@ async function gwaSendTurn({ text, attachments = [], replaceTurnId = null, ancho
   if (!Array.isArray(gwaState.turnsByConv[convId])) gwaState.turnsByConv[convId] = [];
 
   const pendingTurn = {
-    id: replaceTurnId || Date.now(), startedAt: Date.now(), user: text, reply: "", images: [], attachments,
+    id: replaceTurnId || Date.now(), startedAt: Date.now(), user: text, ...(displayUser ? { displayUser } : {}), reply: "", images: [], attachments,
     model: gwaState.selectedModel, reasoning: gwaState.selectedReasoning, usedContext: Boolean(context),
     pending: true, stage: "preparing", liveElapsedSec: 0, ...resolvedAnchor,
   };
@@ -274,7 +274,7 @@ async function gwaSendTurn({ text, attachments = [], replaceTurnId = null, ancho
   gwaState.abortCtrl = typeof AbortController === "function" ? new AbortController() : null;
   try {
     const finalTurn = await gwaStreamChat({
-      convId, text, context, model: gwaState.selectedModel, reasoning: gwaState.selectedReasoning,
+      convId, text, displayUser, context, model: gwaState.selectedModel, reasoning: gwaState.selectedReasoning,
       attachments, projectId, projectName, replaceTurnId, ...resolvedAnchor,
     }, (ev) => {
       if (ev.type === "status") { pendingTurn.stage = ev.stage || "thinking"; if (Number.isFinite(ev.elapsedSec)) pendingTurn.liveElapsedSec = ev.elapsedSec; gwaUpdateStreamingTurn(pendingTurn); }

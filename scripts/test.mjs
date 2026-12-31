@@ -15,7 +15,7 @@ process.env.GWA_DATA_DIR = tmpDataDir;
 const store = await import("../bridge/store.mjs");
 const { parseAgyUsage, updateUsageHistory, computeRunway, computeBurnBuckets } = await import("../bridge/usage.mjs");
 const { pruneDirectories } = await import("../bridge/cleanup.mjs");
-const { buildEnhancerPrompt, cleanEnhancedReply } = await import("../bridge/enhancer.mjs");
+const { buildEnhancerPrompt, cleanEnhancedReply, pickFastEnhancerSettings } = await import("../bridge/enhancer.mjs");
 const { buildBundle } = await import("../inject.mjs");
 
 test.after(() => {
@@ -178,6 +178,8 @@ test("enhancer prompt builder and reply cleaner handle fences and preambles", ()
   );
   assert.equal(cleanEnhancedReply('"Improved prompt: Refactor ui/toolbar.js"'), "Improved prompt: Refactor ui/toolbar.js");
   assert.equal(cleanEnhancedReply("Improved prompt: Refactor ui/toolbar.js"), "Refactor ui/toolbar.js");
+  const fast = pickFastEnhancerSettings({ cachedModels: [{ name: "Helium" }, { name: "Carbon" }], cachedReasoning: [{ name: "Низкий" }, { name: "Высокий" }] });
+  assert.deepEqual(fast, { model: "Helium", reasoning: "Низкий" });
 });
 
 test("i18n includes enhancer and usage keys in RU and EN", () => {

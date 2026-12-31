@@ -51,6 +51,30 @@ export function cleanEnhancedReply(raw) {
   return out;
 }
 
+export function pickFastEnhancerSettings(session, { model = "", reasoning = "" } = {}) {
+  const models = Array.isArray(session?.cachedModels) ? session.cachedModels : [];
+  const reasons = Array.isArray(session?.cachedReasoning) ? session.cachedReasoning : [];
+  const findModel = (re) => models.find((m) => re.test(String(m?.name || m?.id || "")))?.name || "";
+  const findReason = (re) => reasons.find((r) => re.test(String(r?.name || r?.id || "")))?.name || "";
+
+  const chosenModel =
+    String(model || "").trim() ||
+    String(process.env.GWA_ENHANCER_MODEL || "").trim() ||
+    findModel(/^helium$/i) ||
+    findModel(/^(авто|auto)$/i) ||
+    "Helium";
+
+  const isAuto = /^(авто|auto)$/i.test(chosenModel);
+  const chosenReasoning = isAuto
+    ? ""
+    : String(reasoning || "").trim() ||
+      String(process.env.GWA_ENHANCER_REASONING || "").trim() ||
+      findReason(/^(низкий|low)$/i) ||
+      "Низкий";
+
+  return { model: chosenModel, reasoning: chosenReasoning };
+}
+
 export async function enhancePrompt(
   session,
   { text = "", context = "", projectName = "", model = "", reasoning = "" } = {}
@@ -59,15 +83,16 @@ export async function enhancePrompt(
   if (!draft) {
     throw Object.assign(new Error("Empty draft prompt"), { statusCode: 400 });
   }
+  const fast = pickFastEnhancerSettings(session, { model, reasoning });
   const startedAt = Date.now();
   const result = await session.chat({
     rawPrompt: buildEnhancerPrompt({ text: draft, context, projectName }),
     projectKeyOverride: ENHANCER_PROJECT_KEY,
     projectName: ENHANCER_CHAT_TITLE,
     skipRename: false,
-    model,
-    reasoning,
-    timeoutMs: 120000,
+    model: fast.model,
+    reasoning: fast.reasoning,
+    timeoutMs: 90000,
   });
 
   if (result.stopped) {
@@ -79,8 +104,8 @@ export async function enhancePrompt(
   }
   return {
     enhanced,
-    model: result.model || model || "",
-    reasoning: result.reasoning || reasoning || "",
+    model: result.model || fast.model || "",
+    reasoning: result.reasoning || fast.reasoning || "",
     elapsedSec: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
   };
 }

@@ -15,10 +15,11 @@ const gwaOnKeyDown = (e) => {
     gwaApi("POST", "/chrome", { visible: gwaState.chromeVisible }).catch(() => {});
     return;
   }
-  if (!gwaState.active) return;
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
     const comp = gwaFindComposer();
     if (comp && comp.contains(e.target)) {
+      if (typeof gwaClearEnhancerUndo === "function") gwaClearEnhancerUndo();
+      if (!gwaState.active) return;
       e.preventDefault();
       e.stopPropagation();
       gwaSubmitFromComposer();
@@ -36,11 +37,12 @@ const gwaOnClick = (e) => {
   if (usagePop && !usagePop.contains(e.target) && !e.target.closest?.(".gwa-usage-pill")) {
     gwaCloseUsagePopover();
   }
-  if (!gwaState.active) return;
   const comp = gwaFindComposer();
   if (!comp) return;
-  const sendBtn = e.target.closest?.('button[type="submit"], button[aria-label*="Send" i]');
+  const sendBtn = e.target.closest?.('button[type="submit"], button[aria-label*="Send" i], [data-testid="input-send-button"], [data-testid="send-button"]');
   if (sendBtn && comp.contains(sendBtn) && !sendBtn.closest(".gwa-btn, .gwa-model-btn, .gwa-attach-btn")) {
+    if (typeof gwaClearEnhancerUndo === "function") gwaClearEnhancerUndo();
+    if (!gwaState.active) return;
     e.preventDefault();
     e.stopPropagation();
     gwaSubmitFromComposer();

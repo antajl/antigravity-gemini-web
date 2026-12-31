@@ -76,14 +76,13 @@ function gwaRenderUsageRow(label, bucket, spanMs) {
   if (runway) titleParts.push(`${gwaT("usageRunwayPrefix")} ${runway}`);
 
   const fastBadge = isFast ? `<span class="gwa-usage-fast-tag">${gwaEsc(gwaT("usagePaceFast"))}</span>` : "";
-  const runwayHtml = runway ? `<span class="gwa-usage-runway">${gwaEsc(runway)}</span>` : "";
   const etaHtml = eta ? `<span class="gwa-usage-eta">${gwaEsc(eta)}</span>` : "";
   const rowCls = "gwa-usage-row" + (isFast ? " gwa-usage-row-fast" : "");
   const barsHtml = gwaRenderBurnBars(bucket.buckets, spanMs === GWA_WEEK_MS, bucket.resetAt, spanMs);
 
   return `<div class="${rowCls}" title="${gwaEsc(titleParts.join(" · "))}">` +
     `<div class="gwa-usage-row-top"><span class="gwa-usage-label">${gwaEsc(label)}${fastBadge}</span>` +
-    `<span class="gwa-usage-meta"><strong>${pctInt}%</strong>${runwayHtml}${etaHtml}</span></div>` +
+    `<span class="gwa-usage-meta"><strong>${pctInt}%</strong>${etaHtml}</span></div>` +
     `<div class="gwa-usage-track"><div class="gwa-usage-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>${markHtml}</div>` +
     barsHtml +
     `</div>`;

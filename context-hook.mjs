@@ -59,7 +59,7 @@ function main() {
     "Учитывай эти недавние сообщения пользователя и ответы Gemini Web при ответе:",
   ];
   for (const t of fresh.slice(-6)) {
-    lines.push(`\n[Пользователь]: ${String(t.user || "").slice(0, 600)}`);
+    lines.push(`\n[Пользователь]: ${String(t.displayUser || t.user || "").slice(0, 600)}`);
     const reply = String(t.reply || "").slice(0, 1200);
     const imgNote = Array.isArray(t.images) && t.images.length ? ` [изображений: ${t.images.length}]` : "";
     lines.push(`[Gemini Web]: ${reply}${imgNote}`);

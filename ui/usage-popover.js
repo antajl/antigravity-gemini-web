@@ -121,9 +121,10 @@ function gwaRenderUsagePopoverBody(pop) {
     const right = idx === 0
       ? `<span class="gwa-usage-hdr-right">${badge}${updHtml}${refHtml}</span>`
       : badge;
+    const shortMs = g.fiveHour?.spanMs || GWA_HOST.shortWindowMs || GWA_FIVE_H_MS;
     const rows = [
       gwaRenderUsageRow(gwaT("usageWkFull"), g.weekly, GWA_WEEK_MS),
-      gwaRenderUsageRow(gwaT("usage5hFull"), g.fiveHour, GWA_FIVE_H_MS),
+      gwaRenderUsageRow(GWA_HOST.shortWindowFull(), g.fiveHour, shortMs),
     ].join("");
     return `<div class="gwa-usage-pool">` +
       `<div class="gwa-usage-pool-hdr"><span>${gwaEsc(gwaPoolShortName(g))}</span>${right}</div>` +
@@ -223,7 +224,7 @@ function gwaCheckUsageAlerts(groups) {
   const alerted = gwaReadAlertedMap();
   const candidates = [
     ["wk", `7${gwaT("dayUnit")}`, active.weekly],
-    ["5h", `5${gwaT("hourUnit")}`, active.fiveHour],
+    ["5h", GWA_HOST.shortWindowTag(), active.fiveHour],
   ];
   const pending = [];
   for (const [winKey, winTag, bucket] of candidates) {

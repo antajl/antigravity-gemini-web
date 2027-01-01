@@ -6,6 +6,7 @@ import { BRIDGE_BASE, BRIDGE_HOST, BRIDGE_PORT, MEDIA_DIR, UPLOADS_DIR, ensureDa
 import { GeminiSession } from "./gemini.mjs";
 import { enhancePrompt } from "./enhancer.mjs";
 import { fetchAgyUsage } from "./usage.mjs";
+import { fetchDevinUsage } from "./usage-devin.mjs";
 import { runCleanup, startAutoCleanup } from "./cleanup.mjs";
 import { adoptDraftTurns, deleteTurn, isDraftConvId, loadHistory, loadProjects, loadState, saveHistory, saveState, upsertTurn } from "./store.mjs";
 
@@ -133,7 +134,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && route === "/usage") {
       const force = url.searchParams.get("refresh") === "1";
-      return sendJson(res, 200, { ok: true, ...(await fetchAgyUsage({ force })) });
+      const provider = String(url.searchParams.get("provider") || "antigravity").toLowerCase();
+      const data = provider === "devin" ? await fetchDevinUsage({ force }) : await fetchAgyUsage({ force });
+      return sendJson(res, 200, { ok: true, provider, ...data });
     }
     if (req.method === "POST" && route === "/cleanup") {
       return sendJson(res, 200, { ok: true, ...runCleanup() });

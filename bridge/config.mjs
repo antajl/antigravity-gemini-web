@@ -16,6 +16,7 @@ export const STATE_FILE = path.join(DATA_DIR, "state.json");
 export const PROJECTS_FILE = path.join(DATA_DIR, "projects.json");
 export const SYNC_STATE_FILE = path.join(DATA_DIR, "sync_state.json");
 export const USAGE_HISTORY_FILE = path.join(DATA_DIR, "usage-history.json");
+export const USAGE_HISTORY_DEVIN_FILE = path.join(DATA_DIR, "usage-history-devin.json");
 export const WIN_CTL_SCRIPT = path.join(__dirname, "win_ctl.ps1");
 
 export const MEDIA_MAX_AGE_DAYS = Math.max(1, Number(process.env.GWA_MEDIA_MAX_AGE_DAYS) || 14);
@@ -31,6 +32,18 @@ export const AGY_PORT_FILE = path.join(
   process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
   "Antigravity",
   "DevToolsActivePort"
+);
+export const DEVIN_PORT_FILE = path.join(
+  process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
+  "devin",
+  "DevToolsActivePort"
+);
+export const DEVIN_STATE_DB = path.join(
+  process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
+  "devin",
+  "User",
+  "globalStorage",
+  "state.vscdb"
 );
 
 export function ensureDataDirs() {

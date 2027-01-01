@@ -63,7 +63,7 @@ function gwaBuildTurnNode(t, convId) {
   } else {
     if (t.reply) actions.appendChild(mkBtn("gwa-mini-btn", `${COPY_SVG}<span>${gwaEsc(gwaT("copy"))}</span>`, () => navigator.clipboard?.writeText(t.reply).catch(() => {})));
     if (t.reply) {
-      const fwdBtn = mkBtn("gwa-mini-btn", `${FORWARD_SVG}<span>${gwaEsc(gwaT("sendToAgy"))}</span>`, () => {
+      const fwdBtn = mkBtn("gwa-mini-btn", `${FORWARD_SVG}<span>${gwaEsc(GWA_HOST.forwardLabel())}</span>`, () => {
         if (gwaState.active) {
           gwaState.active = false;
           try { localStorage.setItem(MODE_KEY, "0"); } catch {}
@@ -75,7 +75,7 @@ function gwaBuildTurnNode(t, convId) {
         if (inp && typeof gwaSetInputText === "function") gwaSetInputText(inp, t.reply);
         if (comp) { comp.classList.add("gwa-composer-enhanced"); setTimeout(() => comp.classList.remove("gwa-composer-enhanced"), 700); }
       });
-      fwdBtn.title = gwaT("sendToAgyTitle");
+      fwdBtn.title = GWA_HOST.forwardTitle();
       actions.appendChild(fwdBtn);
     }
     actions.appendChild(mkBtn("gwa-mini-btn", `${RETRY_SVG}<span>${gwaEsc(gwaT("retry"))}</span>`, () => gwaSendTurn({
@@ -149,7 +149,7 @@ function gwaRenderThread(forceScroll = false) {
     gwaState.lastRenderSig = "";
   }
   const turns = Array.isArray(gwaState.turnsByConv[convId]) ? gwaState.turnsByConv[convId] : [];
-  const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+  const vp = GWA_HOST.findViewport();
   if (!vp) {
     const sig = `${convId}|new|${turns.map((t) => `${t.id}:${t.pending ? 1 : 0}:${(t.reply || "").length}:${(t.images || []).length}:${t.error ? 1 : 0}`).join(",")}`;
     const th = turns.length ? gwaEnsureNewChatThread(gwaFindComposer()) : (document.getElementById(THREAD_ID)?.remove(), null);

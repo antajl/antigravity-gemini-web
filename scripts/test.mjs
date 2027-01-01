@@ -281,7 +281,7 @@ test("second-opinion prompt builder wraps reply text cleanly", () => {
 });
 
 test("UI bundle compiles cleanly without syntax errors", () => {
-  const bundle = buildBundle();
+  const bundle = buildBundle("antigravity");
   assert.ok(bundle.length > 5000);
-  assert.doesNotThrow(() => new vm.Script(bundle, { filename: "gwa-bundle.js" }));
+  assert.doesNotThrow(() => new vm.Script(bundle, { filename: "gwa-bundle-antigravity.js" }));
 });

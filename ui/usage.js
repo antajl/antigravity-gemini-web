@@ -52,9 +52,7 @@ function gwaComputePace(pct, isoStr, spanMs) {
 }
 
 function gwaDetectActiveFamily() {
-  const el = document.querySelector('[data-testid="model-selector-trigger"]');
-  const txt = (el?.textContent || "").trim();
-  return /claude|opus|sonnet|haiku|gpt|openai/i.test(txt) ? "claude" : "gemini";
+  return GWA_HOST.detectActiveFamily();
 }
 
 function gwaPickActivePool(groups) {
@@ -64,9 +62,7 @@ function gwaPickActivePool(groups) {
 }
 
 function gwaPoolShortName(group) {
-  if (group?.family === "gemini") return "Gemini";
-  if (group?.family === "claude") return "Claude / GPT";
-  return String(group?.name || "Quotas");
+  return GWA_HOST.poolShortName(group);
 }
 
 function gwaBuildRing(pct, tag, tip, isMuted = false) {
@@ -91,7 +87,7 @@ function gwaBuildRing(pct, tag, tip, isMuted = false) {
 
 function gwaBuildPillMarkup() {
   const groups = gwaState.usage?.groups;
-  const t5 = `5${gwaT("hourUnit")}`;
+  const t5 = GWA_HOST.shortWindowTag();
   const t7 = `7${gwaT("dayUnit")}`;
   if (Array.isArray(groups) && groups.length) {
     const active = gwaPickActivePool(groups);
@@ -106,7 +102,7 @@ function gwaBuildPillMarkup() {
         tips.push(tip);
         rings.push(gwaBuildRing(p, tag, tip));
       };
-      add(t5, gwaT("usage5hFull"), active.fiveHour);
+      add(t5, GWA_HOST.shortWindowFull(), active.fiveHour);
       add(t7, gwaT("usageWkFull"), active.weekly);
       const p5 = active.fiveHour ? Math.round(active.fiveHour.pct) : "";
       const pw = active.weekly ? Math.round(active.weekly.pct) : "";
@@ -122,8 +118,8 @@ function gwaBuildPillMarkup() {
     return { html: gwaBuildRing(null, "", tip, false), title: tip, sig: `err|${gwaState.usageError}|${gwaLang}` };
   }
   return {
-    html: gwaBuildRing(null, t5, gwaT("usage5hFull"), true) + gwaBuildRing(null, t7, gwaT("usageWkFull"), true),
-    title: gwaT("usageHeader"),
+    html: gwaBuildRing(null, t5, GWA_HOST.shortWindowFull(), true) + gwaBuildRing(null, t7, gwaT("usageWkFull"), true),
+    title: gwaT("usageQuotas"),
     sig: `load|${gwaLang}`,
   };
 }
@@ -138,7 +134,7 @@ function gwaRenderUsagePill() {
 
 function gwaMountUsagePill(comp, nativeModel, flexRow) {
   if (!comp) return;
-  const existing = comp.querySelectorAll(".gwa-usage-pill");
+  const existing = document.querySelectorAll(".gwa-usage-pill");
   if (existing.length > 0) {
     existing.forEach((el, idx) => { if (idx > 0) el.remove(); });
     gwaRenderUsagePill();
@@ -153,10 +149,7 @@ function gwaMountUsagePill(comp, nativeModel, flexRow) {
     e.stopPropagation();
     gwaOpenUsagePopover(pill);
   });
-  const footer = flexRow?.parentElement;
-  if (footer && footer !== comp && footer.children.length >= 2) footer.insertBefore(pill, footer.lastElementChild);
-  else if (flexRow && flexRow !== comp) flexRow.appendChild(pill);
-  else comp.appendChild(pill);
+  GWA_HOST.mountUsagePill(comp, pill, nativeModel, flexRow);
   gwaRenderUsagePill();
 }
 
@@ -166,7 +159,9 @@ async function gwaRefreshUsage(force = false) {
   const popBtn = document.querySelector(`#${USAGE_POPOVER_ID} .gwa-menu-refresh`);
   if (popBtn) popBtn.classList.add("gwa-spinning");
   try {
-    const data = await gwaApi("GET", force ? "/usage?refresh=1" : "/usage");
+    const prov = encodeURIComponent(GWA_HOST.usageProvider || "antigravity");
+    const qs = force ? `?provider=${prov}&refresh=1` : `?provider=${prov}`;
+    const data = await gwaApi("GET", `/usage${qs}`);
     if (Array.isArray(data.groups)) {
       gwaState.usage = { groups: data.groups, fetchedAt: data.fetchedAt || Date.now() };
       gwaState.usageError = "";

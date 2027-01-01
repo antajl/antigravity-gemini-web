@@ -51,12 +51,14 @@ for (const file of files) {
   }
 }
 
-try {
-  const bundle = buildBundle();
-  new vm.Script(bundle, { filename: "gwa-bundle.js" });
-  rows.push({ file: "[compiled UI bundle]", lines: bundle.split(/\r?\n/).length });
-} catch (err) {
-  errors.push(`BUNDLE COMPILE ERROR: ${err.message}`);
+for (const hostId of ["antigravity", "devin"]) {
+  try {
+    const bundle = buildBundle(hostId);
+    new vm.Script(bundle, { filename: `gwa-bundle-${hostId}.js` });
+    rows.push({ file: `[bundle:${hostId}]`, lines: bundle.split(/\r?\n/).length });
+  } catch (err) {
+    errors.push(`BUNDLE COMPILE ERROR (${hostId}): ${err.message}`);
+  }
 }
 
 console.log("=== GeminiWebAddon Quality Gate ===");

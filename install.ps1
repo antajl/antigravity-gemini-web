@@ -50,6 +50,20 @@ $sc.Description = 'Launch Google Antigravity with Gemini Web addon'
 $sc.Save()
 Write-Host "Created Desktop shortcut: $desktopLnk"
 
+# 3b. Optional Desktop shortcut: Devin (Gemini Web).lnk
+$devinExe = Join-Path $env:LOCALAPPDATA 'Programs\devin\Devin.exe'
+if (Test-Path $devinExe) {
+    $devinLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Devin (Gemini Web).lnk'
+    $ds = $wsh.CreateShortcut($devinLnk)
+    $ds.TargetPath = 'wscript.exe'
+    $ds.Arguments = "`"$(Join-Path $Root 'launch-devin.vbs')`""
+    $ds.WorkingDirectory = $Root
+    $ds.IconLocation = "$devinExe,0"
+    $ds.Description = 'Launch Devin Desktop with Gemini Web addon'
+    $ds.Save()
+    Write-Host "Created Desktop shortcut: $devinLnk"
+}
+
 # 4. Create optional Startup shortcut: GeminiWebAddon.lnk
 if (-not $SkipStartup) {
     $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'GeminiWebAddon.lnk'

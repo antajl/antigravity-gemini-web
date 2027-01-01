@@ -39,7 +39,7 @@ const gwaOnClick = (e) => {
   }
   const comp = gwaFindComposer();
   if (!comp) return;
-  const sendBtn = e.target.closest?.('button[type="submit"], button[aria-label*="Send" i], [data-testid="input-send-button"], [data-testid="send-button"]');
+  const sendBtn = e.target.closest?.(GWA_HOST.sendBtnSelector);
   if (sendBtn && comp.contains(sendBtn) && !sendBtn.closest(".gwa-btn, .gwa-model-btn, .gwa-attach-btn")) {
     if (typeof gwaClearEnhancerUndo === "function") gwaClearEnhancerUndo();
     if (!gwaState.active) return;
@@ -93,6 +93,8 @@ const gwaThemeObserver = new MutationObserver(() => {
 });
 gwaThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 gwaThemeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+const gwaWorkbench = document.querySelector(".monaco-workbench");
+if (gwaWorkbench) gwaThemeObserver.observe(gwaWorkbench, { attributes: true, attributeFilter: ["class"] });
 
 const gwaObserver = new MutationObserver((records) => {
   if (gwaIsMutating) return;

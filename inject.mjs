@@ -5,18 +5,40 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const APPDATA = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
 const BRIDGE_PORT = Number(process.env.GWA_PORT) || 18788;
 const BRIDGE_BASE = `http://127.0.0.1:${BRIDGE_PORT}`;
-const PORT_FILE = path.join(
-  process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
-  "Antigravity",
-  "DevToolsActivePort"
-);
 const PID_FILE = path.join(__dirname, "data", "inject.pid");
+
+export const HOSTS = [
+  {
+    id: "antigravity",
+    portFile: path.join(APPDATA, "Antigravity", "DevToolsActivePort"),
+    urlRe: /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i,
+    probe: `(() => ({
+      matched: Boolean(document.querySelector('.surface-composer, [data-testid="autoscroll-viewport"]')),
+      active: typeof window.__GWA_REMOVE__ === 'function',
+      btn: Boolean(document.querySelector('.gwa-toggle-btn')),
+      title: document.title || ''
+    }))()`,
+  },
+  {
+    id: "devin",
+    portFile: path.join(APPDATA, "devin", "DevToolsActivePort"),
+    urlRe: /^vscode-file:\/\//i,
+    probe: `(() => ({
+      matched: Boolean(document.querySelector('div[role="textbox"][data-slate-editor], .monaco-workbench')),
+      active: typeof window.__GWA_REMOVE__ === 'function',
+      btn: Boolean(document.querySelector('.gwa-toggle-btn')),
+      title: document.title || ''
+    }))()`,
+  },
+];
 
 const UI_ORDER = [
   "i18n.js",
   "state.js",
+  "__HOST__",
   "markdown.js",
   "context.js",
   "attachments.js",
@@ -30,7 +52,10 @@ const UI_ORDER = [
   "boot.js",
 ];
 
-export function buildBundle() {
+export function buildBundle(hostId = "antigravity") {
+  const hostFile = path.join(__dirname, "ui", "hosts", `${hostId}.js`);
+  if (!fs.existsSync(hostFile)) throw new Error(`Unknown host adapter: ${hostId}`);
+
   const css = [
     fs.readFileSync(path.join(__dirname, "ui", "styles.css"), "utf8"),
     fs.readFileSync(path.join(__dirname, "ui", "usage.css"), "utf8"),
@@ -41,7 +66,11 @@ export function buildBundle() {
   const gemUri = `data:image/svg+xml;base64,${gemSvg.toString("base64")}`;
   const agyUri = `data:image/svg+xml;base64,${agySvg.toString("base64")}`;
 
-  const parts = UI_ORDER.map((f) => fs.readFileSync(path.join(__dirname, "ui", f), "utf8"));
+  const parts = UI_ORDER.map((f) =>
+    f === "__HOST__"
+      ? fs.readFileSync(hostFile, "utf8")
+      : fs.readFileSync(path.join(__dirname, "ui", f), "utf8")
+  );
   const body = parts
     .join("\n\n")
     .replaceAll("__GWA_API_BASE__", JSON.stringify(BRIDGE_BASE))
@@ -52,9 +81,9 @@ export function buildBundle() {
   return `(() => {\n"use strict";\n${body}\n})();\n`;
 }
 
-function readPort() {
+function readPort(portFile) {
   try {
-    const p = Number(fs.readFileSync(PORT_FILE, "utf8").split(/\r?\n/)[0].trim());
+    const p = Number(fs.readFileSync(portFile, "utf8").split(/\r?\n/)[0].trim());
     return Number.isInteger(p) && p > 0 && p < 65536 ? p : null;
   } catch {
     return null;
@@ -97,51 +126,51 @@ function evalCdp(wsUrl, expression, timeoutMs = 8000) {
   });
 }
 
-const PROBE = `(() => ({
-  isAgy: Boolean(document.querySelector('.surface-composer, [data-testid="autoscroll-viewport"]')),
-  active: typeof window.__GWA_REMOVE__ === 'function',
-  btn: Boolean(document.querySelector('.gwa-toggle-btn')),
-  title: document.title || ''
-}))()`;
-
-async function runOnce(bundle, flags) {
-  const port = readPort();
-  if (!port) return { port: null, targets: [] };
+async function runHost(host, bundle, flags) {
+  const port = readPort(host.portFile);
+  if (!port) return { host: host.id, port: null, targets: [] };
   let targets = [];
   try {
     const res = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) });
-    targets = (await res.json()).filter(
-      (t) => t.type === "page" && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(t.url || "")
-    );
+    targets = (await res.json()).filter((t) => t.type === "page" && host.urlRe.test(t.url || ""));
   } catch {
-    return { port, targets: [] };
+    return { host: host.id, port, targets: [] };
   }
 
   const out = [];
   for (const t of targets) {
     try {
-      const p = await evalCdp(t.webSocketDebuggerUrl, PROBE, 3000);
-      if (!p?.isAgy) continue;
+      const p = await evalCdp(t.webSocketDebuggerUrl, host.probe, 3000);
+      if (!p?.matched) continue;
       if (flags.status) {
-        out.push({ id: t.id, ...p });
+        out.push({ id: t.id, host: host.id, ...p });
       } else if (flags.remove) {
         const r = await evalCdp(
           t.webSocketDebuggerUrl,
           `(() => { if (window.__GWA_REMOVE__) { window.__GWA_REMOVE__(); return true; } return false; })()`
         );
-        out.push({ id: t.id, title: p.title, removed: r });
+        out.push({ id: t.id, host: host.id, title: p.title, removed: r });
       } else if (p.active && !flags.force) {
-        out.push({ id: t.id, title: p.title, action: "already-active", btn: p.btn });
+        out.push({ id: t.id, host: host.id, title: p.title, action: "already-active", btn: p.btn });
       } else {
         await evalCdp(t.webSocketDebuggerUrl, bundle, 10000);
-        const after = await evalCdp(t.webSocketDebuggerUrl, PROBE, 3000);
-        out.push({ id: t.id, action: "injected", ...after });
+        const after = await evalCdp(t.webSocketDebuggerUrl, host.probe, 3000);
+        out.push({ id: t.id, host: host.id, action: "injected", ...after });
       }
     } catch (e) {
-      out.push({ id: t.id, error: e.message });
+      out.push({ id: t.id, host: host.id, error: e.message });
     }
   }
-  return { port, targets: out };
+  return { host: host.id, port, targets: out };
+}
+
+async function runAllHosts(bundles, flags, onlyHost) {
+  const list = onlyHost ? HOSTS.filter((h) => h.id === onlyHost) : HOSTS;
+  const results = [];
+  for (const h of list) {
+    results.push(await runHost(h, bundles[h.id] || "", flags));
+  }
+  return results;
 }
 
 function acquireLock() {
@@ -165,7 +194,10 @@ function acquireLock() {
 }
 
 async function main() {
-  const argv = new Set(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const argv = new Set(args);
+  const hostArg = args.find((a) => a.startsWith("--host="));
+  const onlyHost = hostArg ? hostArg.slice("--host=".length).trim().toLowerCase() : "";
   const flags = {
     watch: argv.has("--watch"),
     remove: argv.has("--remove"),
@@ -179,18 +211,25 @@ async function main() {
       const r = await fetch(`${BRIDGE_BASE}/health`, { signal: AbortSignal.timeout(1500) });
       bridge = { ok: r.ok, status: r.status };
     } catch (e) { bridge = { ok: false, error: e.message }; }
-    console.log(JSON.stringify({ bridge, ...(await runOnce("", flags)) }, null, 2));
+    const hosts = await runAllHosts({}, flags, onlyHost);
+    const agy = hosts.find((h) => h.host === "antigravity") || hosts[0];
+    console.log(JSON.stringify({ bridge, port: agy?.port ?? null, targets: agy?.targets ?? [], hosts }, null, 2));
     return;
   }
 
-  const bundle = flags.remove ? "" : buildBundle();
+  const bundles = {};
+  if (!flags.remove) {
+    for (const h of HOSTS) {
+      if (!onlyHost || h.id === onlyHost) bundles[h.id] = buildBundle(h.id);
+    }
+  }
   if (!flags.watch) {
-    console.log(JSON.stringify(await runOnce(bundle, flags), null, 2));
+    console.log(JSON.stringify(await runAllHosts(bundles, flags, onlyHost), null, 2));
     return;
   }
   if (!acquireLock()) return;
-  await runOnce(bundle, flags);
-  setInterval(() => { runOnce(bundle, flags).catch(() => {}); }, 2500);
+  await runAllHosts(bundles, flags, onlyHost);
+  setInterval(() => { runAllHosts(bundles, flags, onlyHost).catch(() => {}); }, 2500);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {

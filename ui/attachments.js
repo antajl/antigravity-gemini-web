@@ -59,7 +59,7 @@ function gwaClearStagedAttachments() {
 }
 
 function gwaRenderAttachmentStrip() {
-  const comp = document.querySelector(".surface-composer");
+  const comp = gwaFindComposer();
   if (!comp) return;
   const old = comp.querySelector(".gwa-attach-strip");
   if (!gwaState.active || !gwaState.stagedAttachments.length) {
@@ -70,7 +70,7 @@ function gwaRenderAttachmentStrip() {
   if (!strip) {
     strip = document.createElement("div");
     strip.className = "gwa-attach-strip";
-    const inner = comp.firstElementChild || comp;
+    const inner = GWA_HOST.findAttachStripParent(comp) || comp;
     inner.insertBefore(strip, inner.firstChild);
   }
   strip.innerHTML = "";
@@ -117,7 +117,7 @@ function gwaRenderAttachmentStrip() {
 
 function gwaOnPaste(e) {
   if (!gwaState.active) return;
-  const comp = document.querySelector(".surface-composer");
+  const comp = gwaFindComposer();
   if (!comp || !comp.contains(e.target)) return;
   const items = Array.from(e.clipboardData?.items || []);
   const files = [];
@@ -143,7 +143,7 @@ function gwaOnPaste(e) {
 
 function gwaOnDragOver(e) {
   if (!gwaState.active) return;
-  const comp = document.querySelector(".surface-composer");
+  const comp = gwaFindComposer();
   if (!comp || !comp.contains(e.target)) return;
   if (!e.dataTransfer?.types?.includes("Files")) return;
   e.preventDefault();
@@ -151,14 +151,14 @@ function gwaOnDragOver(e) {
 }
 
 function gwaOnDragLeave(e) {
-  const comp = document.querySelector(".surface-composer");
+  const comp = gwaFindComposer();
   if (comp && (!e.relatedTarget || !comp.contains(e.relatedTarget))) {
     comp.classList.remove("gwa-drag-over");
   }
 }
 
 function gwaOnDrop(e) {
-  const comp = document.querySelector(".surface-composer");
+  const comp = gwaFindComposer();
   if (comp) comp.classList.remove("gwa-drag-over");
   if (!gwaState.active || !comp || !comp.contains(e.target)) return;
   const files = e.dataTransfer?.files;

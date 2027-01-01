@@ -32,6 +32,9 @@ foreach ($c in $chromes) {
 $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Antigravity (Gemini Web).lnk'
 if (Test-Path $desktopLnk) { Remove-Item $desktopLnk -Force; Write-Host "Removed $desktopLnk" }
 
+$devinLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Devin (Gemini Web).lnk'
+if (Test-Path $devinLnk) { Remove-Item $devinLnk -Force; Write-Host "Removed $devinLnk" }
+
 $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'GeminiWebAddon.lnk'
 if (Test-Path $startupLnk) { Remove-Item $startupLnk -Force; Write-Host "Removed $startupLnk" }
 

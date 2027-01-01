@@ -110,22 +110,8 @@ const gwaStreamChat = async (payload, onEvent, signal) => {
 };
 
 const gwaGetProjectInfo = () => {
-  let projectId = "";
-  try { projectId = new URL(location.href).searchParams.get("project") || ""; } catch {}
-  const known = Array.from(document.querySelectorAll('[data-testid="project-header-name"], [data-testid="project-header-label"]'))
-    .map((el) => (el.textContent || "").trim())
-    .filter(Boolean);
-  const title = String(document.title || "").trim();
-  let projectName = "";
-  if (title) {
-    const parts = title.split(" - ").map((s) => s.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      const withoutApp = parts[parts.length - 1].toLowerCase() === "antigravity" ? parts.slice(0, -1) : parts;
-      if (withoutApp.length >= 1) {
-        const matched = withoutApp.slice().reverse().find((seg) => known.some((k) => k.toLowerCase() === seg.toLowerCase()));
-        projectName = matched || withoutApp[withoutApp.length - 1];
-      }
-    }
+  if (typeof GWA_HOST !== "undefined" && typeof GWA_HOST.getProjectInfo === "function") {
+    return GWA_HOST.getProjectInfo();
   }
-  return { projectId, projectName };
+  return { projectId: "", projectName: "" };
 };

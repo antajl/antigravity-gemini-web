@@ -31,14 +31,6 @@ function gwaShowToast(anchorEl, msg, isError = true) {
   }, 3500);
 }
 
-function gwaFindLexicalCmd(ed, typeName) {
-  if (!ed?._commands) return null;
-  for (const k of ed._commands.keys()) {
-    if (k && k.type === typeName) return k;
-  }
-  return null;
-}
-
 function gwaMoveCaretToEnd(inp) {
   try {
     inp.focus();
@@ -65,53 +57,7 @@ function gwaSetInputText(inp, text) {
     gwaMoveCaretToEnd(inp);
     return true;
   }
-
-  gwaClearInput(inp);
-  inp.focus();
-  const ed = inp.__lexicalEditor;
-
-  // 1. Lexical PASTE_COMMAND preserves multi-line paragraphs natively
-  if (ed && typeof ed.dispatchCommand === "function") {
-    const pasteCmd = gwaFindLexicalCmd(ed, "PASTE_COMMAND");
-    if (pasteCmd) {
-      try {
-        const dt = new DataTransfer();
-        dt.setData("text/plain", value);
-        let ev;
-        try {
-          ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
-        } catch {
-          ev = { clipboardData: dt, preventDefault() {}, stopPropagation() {} };
-        }
-        if (!ev.clipboardData || !ev.clipboardData.getData("text/plain")) {
-          ev = { clipboardData: dt, preventDefault() {}, stopPropagation() {} };
-        }
-        ed.dispatchCommand(pasteCmd, ev);
-      } catch {}
-    }
-
-    // 2. Fallback: CONTROLLED_TEXT_INSERTION_COMMAND
-    if (!gwaGetInputText(inp) && value.trim()) {
-      const insertCmd = gwaFindLexicalCmd(ed, "CONTROLLED_TEXT_INSERTION_COMMAND");
-      if (insertCmd) {
-        try { ed.dispatchCommand(insertCmd, value); } catch {}
-      }
-    }
-  }
-
-  // 3. Last-resort DOM insertText
-  if (!gwaGetInputText(inp) && value.trim()) {
-    try {
-      inp.focus();
-      document.execCommand("insertText", false, value);
-    } catch {}
-  }
-
-  if (gwaGetInputText(inp)) {
-    gwaMoveCaretToEnd(inp);
-    return true;
-  }
-  return false;
+  return GWA_HOST.setInputText(inp, value, gwaGetInputText, gwaMoveCaretToEnd);
 }
 
 function gwaUpdateEnhancerBtn() {

@@ -10,22 +10,22 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 let cache = { fetchedAt: 0, groups: [] };
 let inFlight = null;
 
-function readUsageHistory() {
+export function readUsageHistory(filePath = USAGE_HISTORY_FILE) {
   try {
-    const raw = JSON.parse(fs.readFileSync(USAGE_HISTORY_FILE, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(filePath, "utf8"));
     return raw && typeof raw === "object" ? raw : {};
   } catch {
     return {};
   }
 }
 
-function writeUsageHistory(data) {
+export function writeUsageHistory(data, filePath = USAGE_HISTORY_FILE) {
   try {
     ensureDataDirs();
-    const dir = path.dirname(USAGE_HISTORY_FILE);
-    const tmp = path.join(dir, `.${path.basename(USAGE_HISTORY_FILE)}.${process.pid}.${Date.now()}.tmp`);
+    const dir = path.dirname(filePath);
+    const tmp = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`);
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
-    fs.renameSync(tmp, USAGE_HISTORY_FILE);
+    fs.renameSync(tmp, filePath);
   } catch {
     // non-fatal
   }

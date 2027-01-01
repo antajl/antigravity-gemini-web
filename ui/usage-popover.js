@@ -75,53 +75,62 @@ function gwaRenderUsageRow(label, bucket, spanMs) {
   }
   if (runway) titleParts.push(`${gwaT("usageRunwayPrefix")} ${runway}`);
 
-  const fastBadge = isFast ? `<span class="gwa-usage-fast-tag">${gwaEsc(gwaT("usagePaceFast"))}</span>` : "";
   const etaHtml = eta ? `<span class="gwa-usage-eta">${gwaEsc(eta)}</span>` : "";
   const rowCls = "gwa-usage-row" + (isFast ? " gwa-usage-row-fast" : "");
   const barsHtml = gwaRenderBurnBars(bucket.buckets, spanMs === GWA_WEEK_MS, bucket.resetAt, spanMs);
 
   return `<div class="${rowCls}" title="${gwaEsc(titleParts.join(" · "))}">` +
-    `<div class="gwa-usage-row-top"><span class="gwa-usage-label">${gwaEsc(label)}${fastBadge}</span>` +
+    `<div class="gwa-usage-row-top"><span class="gwa-usage-label">${gwaEsc(label)}</span>` +
     `<span class="gwa-usage-meta"><strong>${pctInt}%</strong>${etaHtml}</span></div>` +
     `<div class="gwa-usage-track"><div class="gwa-usage-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>${markHtml}</div>` +
     barsHtml +
     `</div>`;
 }
 
+function gwaBindUsageRefreshBtn(container) {
+  const btn = container?.querySelector(".gwa-menu-refresh");
+  if (!btn) return;
+  if (gwaState.usageLoading) btn.classList.add("gwa-spinning");
+  btn.addEventListener("click", (e) => { e.stopPropagation(); gwaRefreshUsage(true); });
+}
+
 function gwaRenderUsagePopoverBody(pop) {
   const groups = gwaState.usage?.groups || [];
   const activeFam = gwaDetectActiveFamily();
   const body = pop.querySelector(".gwa-usage-body");
-  const foot = pop.querySelector(".gwa-usage-foot");
-  if (!body || !foot) return;
+  if (!body) return;
+
+  const stamp = gwaState.usage?.fetchedAt
+    ? new Date(gwaState.usage.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
+  const footText = stamp
+    ? (gwaState.usageError ? `${gwaT("usageUnavailable")} (${stamp})` : `${gwaT("usageUpdatedAgo")} ${stamp}`)
+    : "";
+  const updHtml = footText ? `<span class="gwa-usage-foot-inline">${gwaEsc(footText)}</span>` : "";
+  const refHtml = `<button type="button" class="gwa-menu-refresh" title="${gwaEsc(gwaT("usageRefresh"))}">${REFRESH_SVG}</button>`;
 
   if (!groups.length) {
-    body.innerHTML = `<div class="gwa-usage-empty">${gwaEsc(gwaState.usageError || gwaT("usageLoading"))}</div>`;
-    foot.textContent = "";
+    body.innerHTML = `<div class="gwa-usage-pool-hdr"><span class="gwa-usage-empty" style="padding:0">${gwaEsc(gwaState.usageError || gwaT("usageLoading"))}</span><span class="gwa-usage-hdr-right">${updHtml}${refHtml}</span></div>`;
+    gwaBindUsageRefreshBtn(body);
     return;
   }
 
-  body.innerHTML = groups.map((g) => {
-    const isActive = g.family === activeFam;
+  body.innerHTML = groups.map((g, idx) => {
+    const isActive = groups.length > 1 && g.family === activeFam;
     const badge = isActive ? `<span class="gwa-usage-active-tag">${gwaEsc(gwaT("usageActivePool"))}</span>` : "";
+    const right = idx === 0
+      ? `<span class="gwa-usage-hdr-right">${badge}${updHtml}${refHtml}</span>`
+      : badge;
     const rows = [
       gwaRenderUsageRow(gwaT("usageWkFull"), g.weekly, GWA_WEEK_MS),
       gwaRenderUsageRow(gwaT("usage5hFull"), g.fiveHour, GWA_FIVE_H_MS),
     ].join("");
     return `<div class="gwa-usage-pool">` +
-      `<div class="gwa-usage-pool-hdr"><span>${gwaEsc(gwaPoolShortName(g))}</span>${badge}</div>` +
+      `<div class="gwa-usage-pool-hdr"><span>${gwaEsc(gwaPoolShortName(g))}</span>${right}</div>` +
       rows +
       `</div>`;
   }).join("");
-
-  if (gwaState.usage?.fetchedAt) {
-    const stamp = new Date(gwaState.usage.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    foot.textContent = gwaState.usageError
-      ? `${gwaT("usageUnavailable")} (${stamp})`
-      : `${gwaT("usageUpdatedAgo")} ${stamp}`;
-  } else {
-    foot.textContent = "";
-  }
+  gwaBindUsageRefreshBtn(body);
 }
 
 function gwaPositionUsagePopover(pop, anchor) {
@@ -141,21 +150,9 @@ function gwaOpenUsagePopover(anchor) {
   const pop = document.createElement("div");
   pop.id = USAGE_POPOVER_ID;
   pop.className = "gwa-usage-popover";
-  const hdr = document.createElement("div");
-  hdr.className = "gwa-menu-header";
-  hdr.innerHTML = `<span>${gwaEsc(gwaT("usageHeader"))}</span>`;
-  const refBtn = document.createElement("button");
-  refBtn.type = "button";
-  refBtn.className = "gwa-menu-refresh";
-  refBtn.title = gwaT("usageRefresh");
-  refBtn.innerHTML = REFRESH_SVG;
-  refBtn.addEventListener("click", (e) => { e.stopPropagation(); gwaRefreshUsage(true); });
-  hdr.appendChild(refBtn);
   const body = document.createElement("div");
   body.className = "gwa-usage-body";
-  const foot = document.createElement("div");
-  foot.className = "gwa-usage-foot";
-  pop.append(hdr, body, foot);
+  pop.append(body);
   document.body.appendChild(pop);
   gwaRenderUsagePopoverBody(pop);
   gwaPositionUsagePopover(pop, anchor);

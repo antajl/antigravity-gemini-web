@@ -46,7 +46,8 @@ function gwaComputePace(pct, isoStr, spanMs) {
   const expectedPct = Math.round((leftMs / spanMs) * 100);
   if (pct >= 99.5 && expectedPct >= 98) return null;
   const delta = Math.round(pct) - expectedPct;
-  const trend = (pct <= 1 && expectedPct > 2) || delta <= -5 ? "fast" : delta >= 5 ? "slow" : "ok";
+  const elapsedOk = leftMs <= spanMs * 0.85;
+  const trend = elapsedOk && ((pct <= 1 && expectedPct > 2) || delta <= -5) ? "fast" : delta >= 5 ? "slow" : "ok";
   return { expectedPct, delta, trend };
 }
 
